@@ -453,6 +453,24 @@
       .rank-bar span { display: block; height: 100%; background: var(--stitch); border-radius: 999px; }
       .mt { margin-top: 14px; }
 
+      /* ---------- Datos uniformes de la tarjeta de proveedor ----------
+         Todas las tarjetas muestran las mismas filas, en el mismo orden
+         (teléfono/WhatsApp, contacto, qué vende y nota), aunque el dato
+         falte: en ese caso la fila se ve igual con «Sin registrar». Así
+         ningún proveedor se ve distinto por haberse creado desde otro
+         formulario o por ser un registro viejo sin esos campos. */
+      .sup-details { display: grid; gap: 5px; margin-top: 9px; }
+      .sup-row { display: flex; align-items: baseline; gap: 10px; font-size: .9rem; min-width: 0; }
+      .sup-row .sup-label { flex: 0 0 10.4rem; font-size: .76rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+      .sup-row .sup-value { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--ink); }
+      .sup-row .sup-value.is-note { font-style: italic; color: var(--muted); }
+      .sup-row .sup-missing { color: var(--muted); font-style: italic; }
+      @media (max-width: 520px) {
+        .sup-row { flex-direction: column; gap: 0; }
+        .sup-row .sup-label { flex: none; }
+      }
+      .credit-empty-note { font-size: .86rem; color: var(--muted); margin-top: 5px; }
+
       /* ---------- Mercancía a crédito de proveedores ----------
          En la tarjeta del proveedor: cuánto dejó a crédito, cuánto se le
          abonó, el SALDO pendiente y la barrita de avance pagado. El
@@ -1727,6 +1745,27 @@
       if (!Array.isArray(state.expenses)) state.expenses = [];
       if (!Array.isArray(state.suppliers)) state.suppliers = [];
       if (!Array.isArray(state.credits)) state.credits = [];
+      /* Normalización de proveedores: los registros viejos o creados desde
+         otros formularios pueden venir sin alguno de los campos (teléfono,
+         contacto, vende o nota). Al cargar, cada proveedor queda con la
+         misma forma —esos campos como cadena vacía si faltan— sin borrar
+         ni alterar ningún dato que sí tenga. La misma normalización se
+         aplica a los datos que llegan de la nube (normalizePayload). */
+      function normalizeSupplierRecord(s) {
+        if (!s || typeof s !== "object") return s;
+        var out = Object.assign({}, s);
+        out.nombre = s.nombre == null ? "" : String(s.nombre);
+        out.telefono = s.telefono == null ? "" : String(s.telefono);
+        out.contacto = s.contacto == null ? "" : String(s.contacto);
+        out.vende = s.vende == null ? "" : String(s.vende);
+        out.nota = s.nota == null ? "" : String(s.nota);
+        return out;
+      }
+      function normalizeSuppliersList(list) {
+        if (!Array.isArray(list)) return [];
+        return list.map(function (s) { return normalizeSupplierRecord(s); });
+      }
+      state.suppliers = normalizeSuppliersList(state.suppliers);
       function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} if (typeof scheduleCloudPush === "function") scheduleCloudPush(); }
       function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
       function $(id) { return document.getElementById(id); }
@@ -3847,7 +3886,7 @@
         var prods = state.products.filter(function (p) { return p.proveedorId === s.id; })
           .slice().sort(function (a, b) { return a.nombre.localeCompare(b.nombre, "es"); });
         var head = '<div class="sup-prods"><h4>Productos de este proveedor' +
-          (prods.length ? '<span class="sp-count">' + prods.length + (prods.length === 1 ? " producto" : " productos") + "</span>" : "") + "</h4>";
+          '<span class="sp-count">' + prods.length + (prods.length === 1 ? " producto" : " productos") + "</span></h4>";
         if (!prods.length) {
           return head + '<p class="sp-empty">Este proveedor aún no tiene productos asignados. Cuando agregues un producto y elijas este proveedor en «Proveedor», aparecerá aquí.</p></div>';
         }
@@ -3872,8 +3911,19 @@
         var msg = "Hola " + s.nombre + ", te escribo" + (store ? " de " + store : " de la tienda") + ": quiero consultar precios y disponibilidad de mercancía.";
         return "https://wa.me/" + num2 + "?text=" + encodeURIComponent(msg);
       }
+      /* Valor uniforme de una fila de la tarjeta: el dato tal cual si
+         existe; si falta, el mismo texto «Sin registrar» en todas las
+         tarjetas, para que ninguna fila se omita ni cambie la forma. */
+      function supplierFieldValue(v) {
+        var t = v == null ? "" : String(v).trim();
+        return t ? esc(t) : '<span class="sup-missing">Sin registrar</span>';
+      }
       function renderSuppliers() {
-        var all = (state.suppliers || []).slice().sort(function (a, b) { return a.nombre.localeCompare(b.nombre, "es"); });
+        /* Defensa extra: aunque un proveedor llegue sin campos (registro
+           viejo), se normaliza antes de dibujar para que su tarjeta tenga
+           exactamente la misma forma que las demás. */
+        state.suppliers = normalizeSuppliersList(state.suppliers || []);
+        var all = state.suppliers.slice().sort(function (a, b) { return (a.nombre || "").localeCompare(b.nombre || "", "es"); });
         var badge = $("suppliersBadge");
         badge.hidden = all.length === 0;
         badge.textContent = all.length;
@@ -3911,12 +3961,13 @@
           actions += '<button type="button" class="btn btn-ghost btn-small" data-del-supplier="' + esc(s.id) + '">Borrar</button>';
           return '<li class="item">' +
             '<div class="line1"><span class="iname">' + esc(s.nombre) + "</span>" +
-            (count ? '<span class="chip chip-tienda">' + count + (count === 1 ? " producto" : " productos") + "</span>" : "") + "</div>" +
-            '<div class="meta">' +
-            (s.vende ? "<span>" + esc(s.vende) + "</span>" : "") +
-            (s.contacto ? "<span>Contacto: " + esc(s.contacto) + "</span>" : "") +
-            (s.telefono ? "<span>" + esc(s.telefono) + "</span>" : '<span class="chip chip-otro">Sin teléfono</span>') + "</div>" +
-            (s.nota ? '<div class="note">' + esc(s.nota) + "</div>" : "") +
+            '<span class="chip chip-tienda">' + count + (count === 1 ? " producto" : " productos") + "</span></div>" +
+            '<div class="sup-details">' +
+            '<div class="sup-row"><span class="sup-label">Teléfono / WhatsApp</span><span class="sup-value">' + supplierFieldValue(s.telefono) + "</span></div>" +
+            '<div class="sup-row"><span class="sup-label">Persona de contacto</span><span class="sup-value">' + supplierFieldValue(s.contacto) + "</span></div>" +
+            '<div class="sup-row"><span class="sup-label">Qué vende</span><span class="sup-value">' + supplierFieldValue(s.vende) + "</span></div>" +
+            '<div class="sup-row"><span class="sup-label">Nota</span><span class="sup-value is-note">' + supplierFieldValue(s.nota) + "</span></div>" +
+            "</div>" +
             '<div class="actions">' + actions + "</div>" +
             supplierProductsHtml(s) +
             creditBoxHtml(s) + "</li>";
@@ -4103,9 +4154,12 @@
         else p.stock = Math.max(0, (p.stock || 0) - item.cantidad);
       }
       function creditBoxHtml(s) {
+        /* El bloque de crédito se muestra SIEMPRE, en todas las tarjetas,
+           para que todas tengan la misma forma: sin movimientos se ve en
+           $0,00 con su nota uniforme, en vez de omitir el bloque. */
         var t = supplierCreditTotals(s.id);
-        if (t.recibido <= 0 && t.abonado <= 0) return "";
-        var pct = t.recibido > 0 ? Math.min(100, Math.round(t.abonado / t.recibido * 100)) : 100;
+        var hasCredit = t.recibido > 0 || t.abonado > 0;
+        var pct = t.recibido > 0 ? Math.min(100, Math.round(t.abonado / t.recibido * 100)) : 0;
         var open = !!creditOpen[s.id];
         var html = '<div class="credit-box">' +
           '<div class="credit-nums">' +
@@ -4114,9 +4168,11 @@
           '<span class="credit-saldo' + (t.saldo <= 0 ? " paid" : "") + '">SALDO: <strong class="num">' + money(t.saldo) + "</strong></span>" +
           "</div>" +
           '<div class="credit-bar"><span style="width:' + pct + '%"></span></div>' +
-          '<div class="credit-pct">' + pct + "% pagado" + (t.saldo <= 0 ? " · Deuda saldada" : "") + "</div>" +
-          '<div class="actions"><button type="button" class="btn btn-ghost btn-small" data-credit-history="' + esc(s.id) + '">' + (open ? "Ocultar historial" : "Ver historial") + "</button></div>";
-        if (open) html += creditHistoryHtml(s.id);
+          (hasCredit
+            ? '<div class="credit-pct">' + pct + "% pagado" + (t.saldo <= 0 ? " · Deuda saldada" : "") + "</div>" +
+              '<div class="actions"><button type="button" class="btn btn-ghost btn-small" data-credit-history="' + esc(s.id) + '">' + (open ? "Ocultar historial" : "Ver historial") + "</button></div>"
+            : '<div class="credit-pct">0% pagado</div><div class="credit-empty-note">Sin crédito registrado</div>');
+        if (hasCredit && open) html += creditHistoryHtml(s.id);
         return html + "</div>";
       }
       function creditHistoryHtml(supplierId) {
@@ -4953,7 +5009,7 @@
         var t = (data && data.tablero) || {};
         var s = (data && data.tienda) || {};
         return {
-          tablero: { products: asArray(t.products), sales: asArray(t.sales), orders: asArray(t.orders), expenses: asArray(t.expenses), suppliers: asArray(t.suppliers), credits: asArray(t.credits) },
+          tablero: { products: asArray(t.products), sales: asArray(t.sales), orders: asArray(t.orders), expenses: asArray(t.expenses), suppliers: normalizeSuppliersList(asArray(t.suppliers)), credits: asArray(t.credits) },
           tienda: { nombre: s.nombre || "", telefono: s.telefono || "", logo: s.logo || "" }
         };
       }
