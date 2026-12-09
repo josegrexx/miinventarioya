@@ -1563,9 +1563,23 @@
             <label class="flabel" for="quickSupplierName">Nombre del proveedor *</label>
             <input type="text" id="quickSupplierName" placeholder="Ej.: Distribuidora El Puente" autocomplete="off" />
           </div>
+          <div class="row2">
+            <div class="field">
+              <label class="flabel" for="quickSupplierPhone">Teléfono / WhatsApp</label>
+              <input type="tel" id="quickSupplierPhone" placeholder="04XX XXX XX XX" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label class="flabel" for="quickSupplierContact">Persona de contacto</label>
+              <input type="text" id="quickSupplierContact" placeholder="Ej.: Sr. Carlos" autocomplete="off" />
+            </div>
+          </div>
           <div class="field">
-            <label class="flabel" for="quickSupplierPhone">Teléfono / WhatsApp (opcional)</label>
-            <input type="tel" id="quickSupplierPhone" placeholder="04XX XXX XX XX" autocomplete="off" />
+            <label class="flabel" for="quickSupplierSells">Qué vende</label>
+            <input type="text" id="quickSupplierSells" placeholder="Ej.: Jeans de caballero por docena" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label class="flabel" for="quickSupplierNote">Nota (opcional)</label>
+            <input type="text" id="quickSupplierNote" placeholder="Ej.: Entrega los viernes, pago contra entrega" autocomplete="off" />
           </div>
           <div class="mrow">
             <button type="button" class="btn btn-ghost" id="quickSupplierCancel">Cancelar</button>
@@ -3865,8 +3879,11 @@
       });
       /* ---------- Agregar proveedor sin salir del formulario de producto ----------
          El botón «+ Agregar proveedor» junto al selector de proveedor del
-         formulario de producto abre una ventanita (nombre y teléfono
-         opcional). Al guardar, el proveedor se crea con la misma forma de
+         formulario de producto abre una ventanita con TODOS los datos del
+         formulario de Proveedores, en el mismo orden y con las mismas
+         etiquetas: nombre, teléfono, persona de contacto, qué vende y nota
+         (solo el nombre es obligatorio). Al guardar, el proveedor se crea
+         con la misma forma de
          datos que usa el formulario de Proveedores —así aparece en esa
          pestaña con su tarjeta—, se selecciona solo en el selector del
          producto y se sigue cargando el producto sin perder nada de lo
@@ -3886,7 +3903,14 @@
         e.preventDefault(); hideErr("quickSupplierErr");
         var nombre = $("quickSupplierName").value.trim();
         if (!nombre) { showErr("quickSupplierErr", "Escribe el nombre del proveedor."); return; }
-        var nuevo = { id: uid(), nombre: nombre, telefono: $("quickSupplierPhone").value.trim(), contacto: "", vende: "", nota: "" };
+        var nuevo = {
+          id: uid(),
+          nombre: nombre,
+          telefono: $("quickSupplierPhone").value.trim(),
+          contacto: $("quickSupplierContact").value.trim(),
+          vende: $("quickSupplierSells").value.trim(),
+          nota: $("quickSupplierNote").value.trim()
+        };
         state.suppliers.push(nuevo);
         save();
         supplierOptions($("productSupplierSel"), nuevo.id);
