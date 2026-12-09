@@ -1005,14 +1005,22 @@
                 <label class="flabel" for="saleSize">Talla</label>
                 <select id="saleSize"></select>
               </div>
+              <div class="field">
+                <label class="flabel">Moneda del precio</label>
+                <div class="seg" id="saleCurrencySeg" role="group" aria-label="Moneda del precio de la venta">
+                  <button type="button" data-sale-currency="usd" aria-pressed="true">$ Dólares</button>
+                  <button type="button" data-sale-currency="bs" aria-pressed="false">Bs Bolívares</button>
+                </div>
+              </div>
               <div class="row2">
                 <div class="field">
                   <label class="flabel" for="saleQty">Cantidad *</label>
                   <input type="number" id="saleQty" min="1" step="1" value="1" inputmode="numeric" />
                 </div>
                 <div class="field">
-                  <label class="flabel" for="salePrice">Precio c/u</label>
+                  <label class="flabel" for="salePrice" id="salePriceLabel">Precio c/u ($)</label>
                   <input type="number" id="salePrice" min="0" step="0.01" placeholder="0.00" inputmode="decimal" />
+                  <div class="hint bs-hint" id="salePriceBs" hidden></div>
                 </div>
               </div>
               <div class="field">
@@ -1033,8 +1041,8 @@
                 <div class="db-row is-discount"><span class="db-label">Descuento</span><span class="db-val num" id="saleDiscountVal">−$0,00</span></div>
               </div>
               <div class="total-box">
-                <span class="tlabel">Total a cobrar</span>
-                <input type="number" id="saleTotal" min="0" step="0.01" placeholder="0.00" inputmode="decimal" aria-label="Total de la venta, ya con el descuento aplicado" />
+                <span class="tlabel" id="saleTotalLabel">Total a cobrar ($)</span>
+                <input type="number" id="saleTotal" min="0" step="0.01" placeholder="0.00" inputmode="decimal" aria-label="Total de la venta en dólares, ya con el descuento aplicado" />
               </div>
               <div class="hint bs-hint" id="saleTotalBs" hidden></div>
               <div class="hint profit" id="saleProfitHint" hidden></div>
@@ -1737,6 +1745,14 @@
       var BS_RATE_KEY = "mi-inventario-bs-tasa-v1";
       var bsRateChoice = "bcv";
       try { var savedBsRate = localStorage.getItem(BS_RATE_KEY); if (savedBsRate === "usdt" || savedBsRate === "bcv" || savedBsRate === "eur") bsRateChoice = savedBsRate; } catch (e) {}
+      /* Moneda del formulario «Registrar venta»: 'usd' (por defecto, como
+         siempre) o 'bs'. En modo Bs el precio se escribe en bolívares y se
+         convierte a dólares con la tasa elegida; la venta se guarda en
+         dólares, igual que siempre. saleRateSeen guarda la última tasa con
+         la que se calculó el total, para recalcular al instante si la tasa
+         cambia mientras el formulario está en modo Bs. */
+      var saleCurrency = "usd";
+      var saleRateSeen = null;
       function fxRateLabel() { return bsRateChoice === "usdt" ? "USDT" : (bsRateChoice === "eur" ? "Euro BCV" : "Dólar BCV"); }
       function fxRate() { var v = bsRateChoice === "usdt" ? fxState.usdt : (bsRateChoice === "eur" ? fxState.eur : fxState.usd); return (v && isFinite(v) && v > 0) ? Number(v) : null; }
       function toBs(n) { var r = fxRate(); var v = Number(n); if (!r || !isFinite(v)) return null; return v * r; }
@@ -1763,7 +1779,7 @@
           el.hidden = false;
         } else { el.hidden = true; }
       }
-      function updateSaleBsHint() { setBsHint("saleTotalBs", num($("saleTotal").value, NaN), "Total en bolívares:"); if (typeof updateSaleBreakdown === "function") { try { updateSaleBreakdown(); } catch (e) {} } }
+      function updateSaleBsHint() { setBsHint("saleTotalBs", num($("saleTotal").value, NaN), "Total en bolívares:"); if (typeof updateSalePriceHint === "function") { try { updateSalePriceHint(); } catch (e) {} } if (typeof updateSaleBreakdown === "function") { try { updateSaleBreakdown(); } catch (e) {} } }
       function updateOrderBsHint() { setBsHint("orderAmountBs", num($("orderAmount").value, NaN), "Monto en bolívares:"); }
       function updateExpenseBsHint() { setBsHint("expenseAmountBs", num($("expenseAmount").value, NaN), "En bolívares:"); }
       function updateProductBsHint() {
@@ -1776,7 +1792,13 @@
         if (parts.length) { el.textContent = "En bolívares (a " + fxRateLabel() + "): " + parts.join(" · "); el.hidden = false; }
         else { el.hidden = true; }
       }
-      function refreshBsHints() { updateSaleBsHint(); updateOrderBsHint(); updateProductBsHint(); updateExpenseBsHint(); }
+      function refreshBsHints() {
+        /* En modo Bs, si la tasa cambió (selector de tasa o tasas en vivo),
+           el total en dólares se recalcula desde el precio en bolívares. */
+        var rNow = fxRate();
+        if (saleCurrency === "bs" && rNow && saleRateSeen !== rNow && typeof updateSaleTotal === "function") { saleRateSeen = rNow; try { updateSaleTotal(); } catch (e) {} }
+        updateSaleBsHint(); updateOrderBsHint(); updateProductBsHint(); updateExpenseBsHint();
+      }
       var LOW_STOCK = 1; /* Solo se avisa de poco stock cuando queda 1 unidad (o se agotó) */
       /* ================= Quick search ================= */
       function norm(s) { return String(s == null ? "" : s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
@@ -2557,10 +2579,60 @@
       document.querySelectorAll("#saleChannelSeg button").forEach(function (b) {
         b.addEventListener("click", function () { setSaleChannel(b.getAttribute("data-channel")); });
       });
+      /* ---- Moneda del precio en «Registrar venta» ($ o Bs) ----
+         En modo $ el precio se escribe en dólares y debajo se muestra su
+         equivalente en bolívares. En modo Bs el precio se escribe en
+         bolívares y debajo se muestra su conversión («= $ X»); el total
+         del formulario y lo que se guarda siguen siendo en dólares. Al
+         cambiar de moneda, el precio escrito (y el descuento en monto, si
+         lo hay) se convierte para que la venta no cambie. */
+      function salePriceUsd() {
+        var v = num($("salePrice").value, NaN);
+        if (isNaN(v)) return NaN;
+        if (saleCurrency === "bs") { var r = fxRate(); return r ? v / r : NaN; }
+        return v;
+      }
+      function fillSalePriceFromProduct(p) {
+        if (!p) return;
+        if (saleCurrency === "bs") { var r = fxRate(); $("salePrice").value = r ? (Math.round(p.precio * r * 100) / 100).toFixed(2) : ""; }
+        else $("salePrice").value = p.precio;
+      }
+      function updateSalePriceHint() {
+        var el = $("salePriceBs"); if (!el) return;
+        var raw = num($("salePrice").value, NaN);
+        var r = fxRate();
+        if (!isFinite(raw) || raw <= 0 || !r) { el.hidden = true; return; }
+        if (saleCurrency === "bs") el.textContent = "= " + money(raw / r) + " c/u · a " + fxRateLabel() + " (Bs " + fmtBsNum(r) + " por $1)";
+        else el.textContent = "Precio c/u en bolívares: ≈ Bs " + fmtBsNum(raw * r) + " · a " + fxRateLabel() + " (Bs " + fmtBsNum(r) + " por $1)";
+        el.hidden = false;
+      }
+      function setSaleCurrency(v, skipConvert) {
+        var next = v === "bs" ? "bs" : "usd";
+        if (next !== saleCurrency && !skipConvert) {
+          var r = fxRate();
+          var pv = num($("salePrice").value, NaN);
+          if (r && isFinite(pv)) $("salePrice").value = (Math.round((next === "bs" ? pv * r : pv / r) * 100) / 100).toFixed(2);
+          if (currentDiscountType === "monto") {
+            var dv = num($("saleDiscountValue").value, NaN);
+            if (r && isFinite(dv)) $("saleDiscountValue").value = (Math.round((next === "bs" ? dv * r : dv / r) * 100) / 100).toFixed(2);
+          }
+        }
+        saleCurrency = next;
+        document.querySelectorAll("#saleCurrencySeg button").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-sale-currency") === next ? "true" : "false"); });
+        $("salePriceLabel").textContent = next === "bs" ? "Precio c/u (Bs)" : "Precio c/u ($)";
+        var montoBtn = document.querySelector('#saleDiscountSeg button[data-discount-type="monto"]');
+        if (montoBtn) montoBtn.textContent = next === "bs" ? "Bs monto" : "$ monto";
+        if (currentDiscountType === "monto") $("saleDiscountValueLabel").textContent = next === "bs" ? "Descuento en Bs (monto a rebajar)" : "Descuento en $ (monto a rebajar)";
+        saleRateSeen = fxRate();
+        if (!skipConvert) updateSaleTotal(); else updateSalePriceHint();
+      }
+      document.querySelectorAll("#saleCurrencySeg button").forEach(function (b) {
+        b.addEventListener("click", function () { setSaleCurrency(b.getAttribute("data-sale-currency")); });
+      });
       /* ---- Descuento del formulario de venta ---- */
       var currentDiscountType = "none"; /* none | pct | monto */
       function saleFormSubtotal() {
-        var price = num($("salePrice").value, NaN), qty = int($("saleQty").value, 0);
+        var price = salePriceUsd(), qty = int($("saleQty").value, 0);
         if (isNaN(price) || qty < 1) return null;
         return Math.round(price * qty * 100) / 100;
       }
@@ -2577,8 +2649,10 @@
           if (raw > 100) return { amount: 0, error: "El descuento en % no puede pasar de 100%." };
           return { amount: Math.round(subtotal * raw / 100 * 100) / 100, error: "" };
         }
-        if (raw > subtotal) return { amount: 0, error: "El descuento no puede ser mayor que el subtotal (" + money(subtotal) + ")." };
-        return { amount: Math.round(raw * 100) / 100, error: "" };
+        var montoUsd = raw;
+        if (saleCurrency === "bs") { var rr = fxRate(); if (!rr) return { amount: 0, error: "" }; montoUsd = raw / rr; }
+        if (montoUsd > subtotal) return { amount: 0, error: "El descuento no puede ser mayor que el subtotal (" + money(subtotal) + ")." };
+        return { amount: Math.round(montoUsd * 100) / 100, error: "" };
       }
       /* Descuento efectivo para guardar/mostrar: si la persona ajustó el
          total a mano, el descuento es subtotal − total final. */
@@ -2598,7 +2672,7 @@
         var has = currentDiscountType !== "none";
         $("saleDiscountValueField").hidden = !has;
         if (has) {
-          $("saleDiscountValueLabel").textContent = currentDiscountType === "pct" ? "Descuento en % (ej.: 10 = 10%)" : "Descuento en $ (monto a rebajar)";
+          $("saleDiscountValueLabel").textContent = currentDiscountType === "pct" ? "Descuento en % (ej.: 10 = 10%)" : (saleCurrency === "bs" ? "Descuento en Bs (monto a rebajar)" : "Descuento en $ (monto a rebajar)");
           $("saleDiscountValue").placeholder = currentDiscountType === "pct" ? "Ej.: 10" : "Ej.: 5.00";
           $("saleDiscountValue").max = currentDiscountType === "pct" ? "100" : "";
           $("saleDiscountValue").step = currentDiscountType === "pct" ? "1" : "0.01";
@@ -2644,6 +2718,7 @@
         }
       }
       function updateSaleTotal() {
+        saleRateSeen = fxRate();
         var subtotal = saleFormSubtotal();
         if (subtotal != null) {
           var d = saleFormDiscount(subtotal);
@@ -2707,6 +2782,7 @@
         $("saleId").value = ""; $("saleQty").value = 1; $("saleDate").value = todayStr();
         $("saleDiscountValue").value = "";
         saleReceipt.set("");
+        setSaleCurrency("usd", true);
         setSaleDiscountType("none", true);
         $("saleBreakdown").hidden = true; $("saleDiscountHint").hidden = true;
         setSaleChannel("WhatsApp");
@@ -2717,7 +2793,7 @@
       }
       $("saleProductSel").addEventListener("change", function () {
         var p = findProduct(this.value);
-        if (p) { $("saleName").value = p.nombre; $("salePrice").value = p.precio; }
+        if (p) { $("saleName").value = p.nombre; fillSalePriceFromProduct(p); }
         updateSaleSizeField();
         updateSaleTotal();
       });
@@ -2727,12 +2803,12 @@
         if (selP && norm(selP.nombre) !== norm(this.value.trim())) { productOptions($("saleProductSel"), ""); updateSaleSizeField(); }
         showSuggest("saleSuggest", this, function (p) {
           productOptions($("saleProductSel"), p.id);
-          $("saleName").value = p.nombre; $("salePrice").value = p.precio;
+          $("saleName").value = p.nombre; fillSalePriceFromProduct(p);
           updateSaleSizeField();
           updateSaleTotal(); $("saleQty").focus();
         });
       });
-      $("saleName").addEventListener("focus", function () { if (this.value.trim()) showSuggest("saleSuggest", this, function (p) { productOptions($("saleProductSel"), p.id); $("saleName").value = p.nombre; $("salePrice").value = p.precio; updateSaleSizeField(); updateSaleTotal(); }); });
+      $("saleName").addEventListener("focus", function () { if (this.value.trim()) showSuggest("saleSuggest", this, function (p) { productOptions($("saleProductSel"), p.id); $("saleName").value = p.nombre; fillSalePriceFromProduct(p); updateSaleSizeField(); updateSaleTotal(); }); });
       $("saleName").addEventListener("blur", function () { setTimeout(function () { hideSuggest("saleSuggest"); }, 150); });
       $("saleQty").addEventListener("input", updateSaleTotal);
       $("salePrice").addEventListener("input", updateSaleTotal);
@@ -2759,11 +2835,11 @@
           productId: $("saleProductSel").value || null,
           nombre: nombre,
           cantidad: qty,
-          precio: num($("salePrice").value, 0),
+          precio: isNaN(salePriceUsd()) ? 0 : Math.round(salePriceUsd() * 10000) / 10000,
           subtotal: subtotalSave != null ? subtotalSave : Math.round((total + descuentoAmt) * 100) / 100,
           descuento: descuentoAmt,
           descuentoTipo: descuentoAmt > 0 && !discSave.manual ? currentDiscountType : (descuentoAmt > 0 ? "monto" : ""),
-          descuentoValor: descuentoAmt > 0 ? (discSave.manual ? descuentoAmt : (isNaN(saleFormDiscountRaw()) ? null : saleFormDiscountRaw())) : null,
+          descuentoValor: descuentoAmt > 0 ? (discSave.manual || (currentDiscountType === "monto" && saleCurrency === "bs") ? descuentoAmt : (isNaN(saleFormDiscountRaw()) ? null : saleFormDiscountRaw())) : null,
           total: Math.round(total * 100) / 100,
           canal: saleChannel(),
           talla: $("saleSizeField").hidden ? "" : $("saleSize").value,
@@ -2805,6 +2881,7 @@
           productOptions($("saleProductSel"), s.productId || "");
           updateSaleSizeField(s.talla || "");
           $("saleName").value = s.nombre; $("saleQty").value = s.cantidad;
+          setSaleCurrency("usd", true);
           $("salePrice").value = s.precio || "";
           /* Reponer el descuento guardado: tipo y valor tal como se registró;
              si la venta vieja solo tuviera monto, se muestra como $ monto. */
