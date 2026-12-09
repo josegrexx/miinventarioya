@@ -424,6 +424,33 @@
       .top-list .rank { font-family: "IBM Plex Mono", monospace; font-weight: 600; color: var(--stitch); width: 1.4rem; flex: none; }
       .top-list .tname { font-weight: 600; overflow-wrap: anywhere; }
       .top-list .tmeta { margin-left: auto; text-align: right; font-size: .86rem; color: var(--muted); white-space: nowrap; }
+
+      /* ---------- Ranking «Lo más vendido del mes» ----------
+         Lista ordenada por unidades: insignia con la posición (1.º, 2.º…),
+         el podio de los 3 primeros con fondo suave e insignia dorada,
+         plateada y bronce, foto en miniatura del modelo, monto, porcentaje
+         de las ventas del mes con su barrita de proporción y la ganancia
+         cuando la venta guardó el costo. */
+      .rank-list li { align-items: center; gap: 12px; padding: 11px 6px; }
+      .rank-list li.podium { background: var(--surface-2); border-radius: 10px; border-bottom-color: transparent; margin: 5px 0; padding: 12px 10px; }
+      .rank-badge {
+        width: 2.15rem; height: 2.15rem; border-radius: 999px; flex: none;
+        display: inline-flex; align-items: center; justify-content: center;
+        font-family: "IBM Plex Mono", monospace; font-weight: 700; font-size: .9rem;
+        background: var(--denim-soft); color: var(--denim);
+      }
+      .rank-badge.rb-1 { background: #e6b93d; color: #43300a; }
+      .rank-badge.rb-2 { background: #ccd6e0; color: #2e3d4d; }
+      .rank-badge.rb-3 { background: #dd9a63; color: #46280d; }
+      .rank-thumb { width: 46px; height: 56px; object-fit: cover; border-radius: 7px; border: 1px solid var(--line); flex: none; background: var(--surface-2); }
+      .rank-main { flex: 1 1 auto; min-width: 0; }
+      .rank-line1 { display: flex; align-items: baseline; gap: 10px; }
+      .rank-line1 .tname { font-weight: 700; }
+      .rank-list li.podium .tname { font-weight: 800; }
+      .rank-amt { margin-left: auto; font-weight: 700; white-space: nowrap; text-align: right; }
+      .rank-meta { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: .86rem; color: var(--muted); margin-top: 2px; }
+      .rank-bar { height: 6px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); overflow: hidden; margin-top: 7px; }
+      .rank-bar span { display: block; height: 100%; background: var(--stitch); border-radius: 999px; }
       .mt { margin-top: 14px; }
 
       /* ---------- Resumen del mes para compartir ---------- */
@@ -769,6 +796,9 @@
         .sum-row .sval { white-space: normal; overflow-wrap: break-word; min-width: 0; }
         .top-list li { flex-wrap: wrap; }
         .top-list .tmeta { white-space: normal; overflow-wrap: break-word; min-width: 0; }
+        .top-list.rank-list li { flex-wrap: nowrap; }
+        .rank-list .rank-line1 { flex-wrap: wrap; }
+        .rank-list .rank-amt { white-space: normal; overflow-wrap: break-word; }
         .total-box { flex-wrap: wrap; }
         .total-box input { flex: 1 1 120px; width: auto; min-width: 0; max-width: 190px; margin-left: auto; }
         li.item .line1, .group-main .line1, .sale-subitem .line1 { flex-wrap: wrap; }
@@ -986,7 +1016,8 @@
               <div id="salesList"></div>
             </div>
             <div class="card mt">
-              <div class="list-head"><h2>Lo más vendido del mes</h2></div>
+              <div class="list-head"><h2>Lo más vendido del mes</h2><span class="count" id="topMonthLabel"></span></div>
+              <p class="sub">Ranking por unidades vendidas: cuenta las ventas registradas y los pedidos entregados de este mes.</p>
               <div id="topList"></div>
             </div>
             <div class="card mt">
@@ -2064,38 +2095,59 @@
         }
         renderTop();
       }
+      /* Ranking del mes: suma lo mismo que ya cuenta como venta en la app
+         (ventas registradas + pedidos entregados, sin duplicar) y ordena
+         por unidades. Cada modelo muestra su posición (1.º, 2.º…), la foto
+         del producto si la tiene, unidades, monto, su porcentaje del total
+         vendido en el mes con barrita de proporción y la ganancia cuando
+         las ventas guardaron el costo. */
       function renderTop() {
         var box = $("topList");
         var now = new Date();
+        var lbl = $("topMonthLabel");
+        if (lbl) lbl.textContent = monthLabelOf(now);
         var agg = {};
+        function bump(key, nombre, qty, monto, pf, productId) {
+          if (!agg[key]) agg[key] = { nombre: nombre, unidades: 0, total: 0, utilidad: 0, conCosto: false, productId: null };
+          var a = agg[key];
+          a.unidades += qty || 0; a.total += monto || 0;
+          if (pf != null) { a.utilidad += pf; a.conCosto = true; }
+          if (!a.productId && productId) a.productId = productId;
+        }
         state.sales.forEach(function (s) {
           var d = parseStr(s.fecha); if (!d) return;
           if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()) {
-            var k = s.nombre.toLowerCase();
-            if (!agg[k]) agg[k] = { nombre: s.nombre, unidades: 0, total: 0, utilidad: 0, conCosto: false };
-            agg[k].unidades += s.cantidad; agg[k].total += s.total;
-            var pf = saleProfit(s);
-            if (pf != null) { agg[k].utilidad += pf; agg[k].conCosto = true; }
+            bump(norm(s.nombre).trim() || String(s.nombre || ""), s.nombre, s.cantidad, s.total, saleProfit(s), s.productId);
           }
         });
         state.orders.forEach(function (o) {
           var ds = orderSaleDate(o); if (!ds) return;
           var d = parseStr(ds); if (!d) return;
           if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()) {
-            var k = String(o.producto || "").toLowerCase();
-            if (!agg[k]) agg[k] = { nombre: o.producto, unidades: 0, total: 0, utilidad: 0, conCosto: false };
-            agg[k].unidades += o.cantidad || 0; agg[k].total += o.monto || 0;
-            var pf = orderProfit(o);
-            if (pf != null) { agg[k].utilidad += pf; agg[k].conCosto = true; }
+            bump(norm(o.producto).trim() || String(o.producto || ""), o.producto, o.cantidad, o.monto, orderProfit(o), o.productId);
           }
         });
-        var list = Object.keys(agg).map(function (k) { return agg[k]; }).sort(function (a, b) { return b.unidades - a.unidades || b.total - a.total; }).slice(0, 5);
+        var list = Object.keys(agg).map(function (k) { return agg[k]; }).sort(function (a, b) { return b.unidades - a.unidades || b.total - a.total; });
         if (!list.length) {
-          box.innerHTML = '<div class="empty"><strong>Sin ventas este mes</strong>Cuando registres ventas, aquí verás qué se vende más.</div>';
+          box.innerHTML = '<div class="empty"><strong>Aún no hay ventas este mes</strong>Cuando registres una venta o entregues un pedido, aquí aparecerá el ranking de los modelos más vendidos.</div>';
           return;
         }
-        box.innerHTML = '<ol class="top-list">' + list.map(function (t, i) {
-          return "<li><span class=\"rank\">" + (i + 1) + '</span><span class="tname">' + esc(t.nombre) + '</span><span class="tmeta num">' + t.unidades + " uds · " + money(t.total) + bsParen(t.total) + (t.conCosto ? " · ganancia " + money(t.utilidad) + bsParen(t.utilidad) : "") + "</span></li>";
+        var monthTotal = list.reduce(function (a, t) { return a + (t.total || 0); }, 0);
+        box.innerHTML = '<ol class="top-list rank-list">' + list.map(function (t, i) {
+          var prod = t.productId ? findProduct(t.productId) : null;
+          if (!prod) { for (var pi = 0; pi < state.products.length; pi++) { if (norm(state.products[pi].nombre).trim() === norm(t.nombre).trim()) { prod = state.products[pi]; break; } } }
+          var pct = monthTotal > 0 ? (t.total / monthTotal) * 100 : 0;
+          var pctTxt = pct.toLocaleString("es-VE", { maximumFractionDigits: 1 });
+          var barW = Math.max(2, Math.min(100, Math.round(pct * 10) / 10));
+          return '<li' + (i < 3 ? ' class="podium"' : "") + '>' +
+            '<span class="rank-badge' + (i < 3 ? " rb-" + (i + 1) : "") + '">' + (i + 1) + '.º</span>' +
+            (prod && prod.foto ? '<img class="rank-thumb" src="' + esc(prod.foto) + '" alt="" />' : "") +
+            '<div class="rank-main">' +
+              '<div class="rank-line1"><span class="tname">' + esc(t.nombre) + '</span><span class="rank-amt num">' + money(t.total) + bsParen(t.total) + "</span></div>" +
+              '<div class="rank-meta"><span>' + t.unidades + (t.unidades === 1 ? " unidad vendida" : " unidades vendidas") + "</span><span>" + pctTxt + '% de las ventas del mes</span>' +
+              (t.conCosto ? '<span class="util">Ganancia ' + money(t.utilidad) + bsParen(t.utilidad) + "</span>" : "") + "</div>" +
+              '<div class="rank-bar"><span style="width:' + barW + '%"></span></div>' +
+            "</div></li>";
         }).join("") + "</ol>";
       }
 
