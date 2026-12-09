@@ -741,6 +741,9 @@
       .prod-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: auto; padding-top: 11px; }
       .prod-actions .btn-edit-prod { background: var(--denim); border-color: var(--denim); color: #fff; }
       @media (prefers-color-scheme: dark) { .prod-actions .btn-edit-prod { color: #0c141f; } }
+      .prod-actions .btn-sale-prod { background: var(--ok); border-color: var(--ok); color: #fff; }
+      .prod-actions .btn-sale-prod:hover { filter: brightness(1.06); }
+      @media (prefers-color-scheme: dark) { .prod-actions .btn-sale-prod { color: #0c141f; } }
       .prod-actions .btn-del-prod:hover { border-color: var(--danger); color: var(--danger); background: var(--danger-soft); }
       li.prod-card .restock-row { margin-top: 10px; }
       @media (max-width: 480px) {
@@ -2891,6 +2894,17 @@
         var oldSale = null;
         if (editId) state.sales.forEach(function (x) { if (x.id === editId) oldSale = x; });
         data.costo = computeSaleCost(data.productId, qty, oldSale);
+        /* Sin existencias no se vende: si el producto guardado (o la talla
+           elegida) está en 0, se avisa y la venta no se registra. Al editar,
+           el stock que la venta anterior ya había descontado cuenta como
+           disponible, porque al guardar se devuelve y se vuelve a descontar. */
+        var linkedP = findProduct(data.productId);
+        if (linkedP) {
+          var linkEntry = sizeEntry(linkedP, data.talla);
+          var availStock = linkEntry ? (linkEntry.stock || 0) : (linkedP.stock || 0);
+          if (oldSale && saleDeducted(oldSale) && oldSale.productId === data.productId && norm(oldSale.talla || "") === norm(data.talla || "")) availStock += oldSale.cantidad || 0;
+          if (availStock <= 0) { showErr("saleErr", "«" + linkedP.nombre + "»" + (data.talla ? " talla " + data.talla : "") + " no tiene existencias: no se puede registrar la venta sin stock."); return; }
+        }
         if (editId) {
           for (var i = 0; i < state.sales.length; i++) {
             if (state.sales[i].id === editId) { restoreStock(state.sales[i]); state.sales[i] = Object.assign({}, data, { id: editId }); deductStock(state.sales[i]); break; }
@@ -3480,7 +3494,8 @@
             prodSizes(p) +
             (p.nota ? '<div class="prod-note">' + esc(p.nota) + "</div>" : "") +
             prodSupplier(p) +
-            '<div class="prod-actions"><button type="button" class="btn btn-small btn-edit-prod" data-edit-product="' + esc(p.id) + '">Editar</button>' +
+            '<div class="prod-actions"><button type="button" class="btn btn-small btn-sale-prod" data-sell-product="' + esc(p.id) + '">Registrar venta</button>' +
+            '<button type="button" class="btn btn-small btn-edit-prod" data-edit-product="' + esc(p.id) + '">Editar</button>' +
             (p.stock <= 0 ? '<button type="button" class="btn btn-archive btn-small" data-archive-product="' + esc(p.id) + '">Archivar</button>' : "") +
             '<button type="button" class="btn btn-ghost btn-small btn-del-prod" data-del-product="' + esc(p.id) + '">Borrar</button></div>';
           return '<li class="item prod-card' + prodStateClass(p.stock) + '" data-prod-card="' + esc(p.id) + '">' + prodMedia(p) + '<div class="item-main prod-body">' + inner + "</div></li>";
@@ -3668,7 +3683,41 @@
           save(); renderAll(); toast("Producto borrado");
         });
       }
+      /* «Registrar venta» desde la tarjeta del producto: abre el formulario de
+         venta en la sección Ventas con ese producto ya seleccionado y su precio
+         cargado (cantidad 1, ajustable). Si el modelo tiene tallas, el selector
+         de talla aparece con el stock de cada una para indicar cuál se vendió
+         (quedando preseleccionada la primera con existencias); si no tiene
+         tallas, no aparece campo de talla y la venta descuenta el stock
+         general. Sin existencias no se abre el formulario: se avisa. */
+      function startSaleFromProduct(id) {
+        var p = findProduct(id); if (!p) return;
+        if ((p.stock || 0) <= 0) { toast("«" + p.nombre + "» está agotado: no se puede registrar una venta sin existencias."); return; }
+        resetSaleForm();
+        switchTab("ventas");
+        productOptions($("saleProductSel"), p.id);
+        $("saleName").value = p.nombre;
+        fillSalePriceFromProduct(p);
+        $("saleQty").value = 1;
+        updateSaleSizeField();
+        if (p.tallas && p.tallas.length) {
+          var curEntry = sizeEntry(p, $("saleSize").value);
+          if (!curEntry || (curEntry.stock || 0) <= 0) {
+            for (var i = 0; i < p.tallas.length; i++) {
+              if ((p.tallas[i].stock || 0) > 0) { $("saleSize").value = p.tallas[i].talla; break; }
+            }
+            updateStockHint();
+          }
+        }
+        updateSaleTotal();
+        var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        $("saleFormTitle").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+        var focusEl = (p.tallas && p.tallas.length) ? $("saleSize") : $("saleQty");
+        setTimeout(function () { focusEl.focus({ preventScroll: true }); }, reduce ? 0 : 400);
+      }
       $("productsList").addEventListener("click", function (e) {
+        var sell = e.target.closest("[data-sell-product]");
+        if (sell) { startSaleFromProduct(sell.getAttribute("data-sell-product")); return; }
         var ed = e.target.closest("[data-edit-product]"), del = e.target.closest("[data-del-product]"), ar = e.target.closest("[data-archive-product]");
         if (ed) { editProduct(ed.getAttribute("data-edit-product")); }
         if (ar) { archiveProduct(ar.getAttribute("data-archive-product")); }
