@@ -722,29 +722,6 @@
       .account-row .btn { flex: none; }
       @media (max-width: 520px) { .account-row { flex-wrap: wrap; } .account-row .btn { width: 100%; } }
 
-      /* ---------- Elegir versión: Pro o Lite ---------- */
-      .version-gate { z-index: 85; }
-      .version-card { max-width: 460px; }
-      .version-options { display: flex; flex-direction: column; gap: 12px; }
-      .version-option {
-        display: flex; align-items: center; gap: 14px; width: 100%;
-        text-align: left; font: inherit; color: var(--ink); cursor: pointer;
-        background: var(--surface-2); border: 1.5px solid var(--line); border-radius: 12px;
-        padding: 16px; text-decoration: none; box-sizing: border-box;
-      }
-      .version-option:focus-visible { outline: 2px solid var(--stitch); outline-offset: 2px; }
-      .version-option .vo-badge {
-        flex: none; width: 54px; height: 54px; border-radius: 12px;
-        display: flex; align-items: center; justify-content: center;
-        font-weight: 800; font-size: .92rem; letter-spacing: .03em; color: var(--surface);
-      }
-      .version-option .vo-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-      .version-option .vo-title { font-size: 1.18rem; font-weight: 800; }
-      .version-option .vo-desc { font-size: .9rem; color: var(--muted); line-height: 1.35; }
-      .version-option .vo-arrow { flex: none; color: var(--muted); font-size: 1.35rem; font-weight: 700; line-height: 1; }
-      .version-option.pro { border-color: var(--denim); background: var(--denim-soft); }
-      .version-option.pro .vo-badge { background: var(--denim); }
-      .version-option.lite .vo-badge { background: var(--stitch); }
     </style>
   </head>
   <body class="gate-open">
@@ -1304,7 +1281,6 @@
           <div class="is-actions">
             <button type="button" class="btn btn-ghost btn-small" id="editStoreBtn">Editar tienda</button>
             <button type="button" class="btn btn-ghost btn-small" id="editLogoBtn">Subir logo</button>
-            <button type="button" class="btn btn-ghost btn-small" id="changeVersionBtn">Cambiar versión</button>
           </div>
         </div>
         <div class="account-row" id="accountRow" hidden>
@@ -1397,32 +1373,6 @@
               <button type="button" class="btn btn-ghost" id="recoverBackBtn">Volver a entrar</button>
             </div>
           </form>
-        </div>
-      </div>
-    </div>
-
-    <!-- Elegir versión al entrar: Pro (esta app completa) o Lite (la app Lite, misma cuenta y datos) -->
-    <div class="gate version-gate" id="versionGate" role="dialog" aria-modal="true" aria-labelledby="versionTitle" hidden>
-      <div class="gate-card version-card">
-        <h2 id="versionTitle">¿Qué versión quieres usar?</h2>
-        <p>Elige cómo quieres trabajar hoy. Las dos versiones usan tu misma cuenta y tus mismos datos, y puedes cambiar cuando quieras desde Inventario.</p>
-        <div class="version-options">
-          <button type="button" class="version-option pro" id="versionProBtn">
-            <span class="vo-badge">PRO</span>
-            <span class="vo-main">
-              <span class="vo-title">Versión Pro</span>
-              <span class="vo-desc">Esta app completa, como hasta ahora: Productos, Ventas, Pedidos, Clientes, Gastos, Proveedores e Inventario.</span>
-            </span>
-            <span class="vo-arrow" aria-hidden="true">&rsaquo;</span>
-          </button>
-          <a class="version-option lite" id="versionLiteLink" href="https://mi-inventario-a043f.web.app/">
-            <span class="vo-badge">LITE</span>
-            <span class="vo-main">
-              <span class="vo-title">Versión Lite</span>
-              <span class="vo-desc">Solo lo esencial: Productos, Ventas, Pedidos e Inventario. Te lleva a la app Lite.</span>
-            </span>
-            <span class="vo-arrow" aria-hidden="true">&rsaquo;</span>
-          </a>
         </div>
       </div>
     </div>
@@ -4147,25 +4097,16 @@
         messagingSenderId: "246224153576",
         appId: "1:246224153576:web:ac1f3a65901495fa31125d"
       };
-      var cloud = { user: null, ref: null, subscribed: false, applying: false, timer: null, mode: "entrar", entryUid: null, entryBusy: false, entered: false, versionDecided: false };
-      /* La entrada (cuenta → versión → tienda) corre UNA sola vez por cuenta
-         y por sesión del navegador: Firebase puede avisar el mismo ingreso
-         más de una vez (al restaurar la sesión guardada, al completar el
+      var cloud = { user: null, ref: null, subscribed: false, applying: false, timer: null, mode: "entrar", entryUid: null, entryBusy: false, entered: false };
+      /* La entrada (cuenta → tienda) corre UNA sola vez por cuenta y por
+         sesión del navegador: Firebase puede avisar el mismo ingreso más
+         de una vez (al restaurar la sesión guardada, al completar el
          acceso y al refrescar el token), y sin este control cada aviso
-         volvía a abrir las ventanas de entrada — el «doble ingreso». La
-         versión elegida se recuerda solo durante la sesión (sessionStorage),
-         así que al volver de la Lite en la misma sesión y en la misma
-         dirección no se vuelve a preguntar ni la versión ni el acceso. */
-      var VERSION_SESSION_KEY = "mi-inventario-version-sesion-v1";
+         volvía a abrir las ventanas de entrada — el «doble ingreso».
+         Solo existe la versión Pro: tras el acceso (y la migración de
+         datos, si aparece) se entra directo a la app, sin pasos
+         intermedios. */
       var OWNER_KEY = "mi-inventario-cuenta-v1";
-      function versionChosenPro() {
-        if (cloud.versionDecided) return true;
-        try { return sessionStorage.getItem(VERSION_SESSION_KEY) === "pro"; } catch (e) { return false; }
-      }
-      function markVersionChoice(choice) {
-        cloud.versionDecided = choice === "pro";
-        try { sessionStorage.setItem(VERSION_SESSION_KEY, choice); } catch (e) {}
-      }
       function localOwner() { try { return localStorage.getItem(OWNER_KEY) || ""; } catch (e) { return ""; } }
       function setLocalOwner(uidValue) { try { if (uidValue) localStorage.setItem(OWNER_KEY, uidValue); } catch (e) {} }
 
@@ -4255,30 +4196,15 @@
       }
       function hideAuthGate() {
         $("authGate").hidden = true;
-        if ($("storeGate").hidden && $("migrateGate").hidden && $("versionGate").hidden) document.body.classList.remove("gate-open");
-      }
-      function showVersionGate() {
-        $("versionGate").hidden = false;
-        document.body.classList.add("gate-open");
-      }
-      function hideVersionGate() {
-        $("versionGate").hidden = true;
-        if ($("authGate").hidden && $("storeGate").hidden && $("migrateGate").hidden) document.body.classList.remove("gate-open");
+        if ($("storeGate").hidden && $("migrateGate").hidden) document.body.classList.remove("gate-open");
       }
       function unlockApp() {
         hideAuthGate();
         paintAccount();
         paintStoreName();
         renderAll();
-        /* Si en esta misma sesión ya se eligió la Pro (por ejemplo, al
-           volver desde la Lite en la misma dirección), se entra directo:
-           no se vuelve a pedir la versión. */
-        if (versionChosenPro()) { enterProVersion(); return; }
-        showVersionGate();
-      }
-      function enterProVersion() {
-        markVersionChoice("pro");
-        hideVersionGate();
+        /* Solo hay versión Pro: tras el acceso se entra directo a la app;
+           si aún falta el nombre de la tienda, se pide en ese momento. */
         if (!getStoreName()) openStoreGate();
       }
       function showMigrateGate() {
@@ -4293,7 +4219,6 @@
           cloud.user = null; cloud.ref = null; cloud.subscribed = false;
           cloud.entryUid = null; cloud.entryBusy = false; cloud.entered = false;
           $("migrateGate").hidden = true;
-          $("versionGate").hidden = true;
           paintAccount();
           showAuthGate();
           return;
@@ -4301,7 +4226,7 @@
         /* Mismo ingreso avisado otra vez (restauración de sesión, fin del
            acceso o refresco de token): la entrada ya corrió o está
            corriendo para esta cuenta, así que no se repite — nada de
-           volver a mostrar el acceso ni la elección de versión. */
+           volver a mostrar la pantalla de acceso. */
         if ((cloud.entryBusy || cloud.entered) && cloud.entryUid === user.uid) {
           cloud.user = user;
           paintAccount();
@@ -4463,26 +4388,10 @@
         pushCloudNow();
         unlockApp();
       });
-      $("versionProBtn").addEventListener("click", enterProVersion);
-      $("versionLiteLink").addEventListener("click", function () { markVersionChoice("lite"); });
-      /* Dirección única: cuando esta Pro vive en la dirección de Firebase
-         (…web.app/pro), la Lite es la raíz de ESA misma dirección, así el
-         navegador conserva la misma sesión y no pide ingresar de nuevo al
-         cambiar de versión. Fuera de esa dirección se mantiene el enlace
-         absoluto a la Lite de Firebase. */
-      try {
-        if (/(web\.app|firebaseapp\.com)$/.test(location.hostname) && /\/pro\/?$/.test(location.pathname)) {
-          $("versionLiteLink").href = "/";
-        }
-      } catch (e) {}
-      $("changeVersionBtn").addEventListener("click", showVersionGate);
       $("signOutBtn").addEventListener("click", function () {
         askConfirm("¿Cerrar sesión?", "Saldrás de tu cuenta en este teléfono. Tus datos quedan guardados en la nube y volverás a verlos al entrar con tu correo y contraseña.", function () {
           if (cloud.ref) { try { cloud.ref.off(); } catch (e) {} }
           cloud.subscribed = false;
-          /* Al cerrar sesión se olvida la elección de versión de esta
-             sesión: el próximo ingreso vuelve a preguntarla una vez. */
-          markVersionChoice("");
           firebase.auth().signOut().then(function () { toast("Sesión cerrada"); });
         }, "Cerrar sesión");
       });
@@ -4499,8 +4408,7 @@
         }
         try { firebase.initializeApp(FB_CONFIG); } catch (e) {}
         /* Sesión guardada en este teléfono/navegador de forma explícita:
-           al abrir la app o al cambiar entre Lite y Pro dentro de la
-           misma dirección, el ingreso se restaura solo y no se vuelve a
+           al abrir la app, el ingreso se restaura solo y no se vuelve a
            pedir el correo y la contraseña. */
         try {
           var persistencePromise = firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL);
