@@ -453,6 +453,42 @@
       .rank-bar span { display: block; height: 100%; background: var(--stitch); border-radius: 999px; }
       .mt { margin-top: 14px; }
 
+      /* ---------- Mercancía a crédito de proveedores ----------
+         En la tarjeta del proveedor: cuánto dejó a crédito, cuánto se le
+         abonó, el SALDO pendiente y la barrita de avance pagado. El
+         historial despliega recepciones (con su detalle de ítems) y
+         abonos. El formulario de recepción arma filas de productos:
+         guardados o nuevos, con talla, cantidad y costo por unidad. */
+      .credit-box { margin-top: 11px; border-top: 1px dashed var(--line); padding-top: 10px; }
+      .credit-nums { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .9rem; color: var(--muted); }
+      .credit-nums strong { color: var(--ink); }
+      .credit-nums .credit-saldo { color: var(--ink); font-weight: 700; }
+      .credit-nums .credit-saldo strong { color: var(--danger); font-size: 1.02rem; }
+      .credit-nums .credit-saldo.paid strong { color: var(--ok); }
+      .credit-bar { height: 7px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; margin-top: 8px; }
+      .credit-bar span { display: block; height: 100%; background: var(--ok); border-radius: 999px; }
+      .credit-pct { font-size: .82rem; color: var(--muted); margin-top: 4px; font-weight: 600; }
+      .credit-history { margin-top: 10px; }
+      .credit-history h4 { margin: 12px 0 4px; font-size: .92rem; }
+      .credit-history h4:first-child { margin-top: 2px; }
+      .credit-rec { border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; margin-bottom: 8px; background: var(--surface-2); }
+      .credit-rec .cr-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font-size: .9rem; }
+      .credit-rec .cr-head .cr-total { margin-left: auto; font-weight: 700; white-space: nowrap; }
+      .credit-rec .cr-items { margin: 6px 0 0; padding-left: 18px; font-size: .88rem; color: var(--muted); }
+      .credit-rec .cr-items li { margin: 2px 0; }
+      .credit-rec .actions { margin-top: 8px; }
+      .credit-abono { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font-size: .9rem; padding: 7px 2px; border-bottom: 1px solid var(--line); }
+      .credit-abono .ca-amt { margin-left: auto; font-weight: 700; color: var(--ok); white-space: nowrap; }
+      .credit-abono .ca-note { flex-basis: 100%; color: var(--muted); font-size: .86rem; }
+      .credit-card { margin-top: 14px; }
+      .critem { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 10px; background: var(--surface-2); }
+      .critem .field { margin-bottom: 9px; }
+      .critem .cr-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-top: 2px; }
+      .critem .cr-line { font-weight: 700; }
+      .credit-total { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 1rem; margin: 12px 0; }
+      .credit-total strong { font-size: 1.2rem; }
+      .credit-total .bs-equiv { font-size: .9rem; }
+
       /* ---------- Resumen del mes para compartir ---------- */
       .sum-rows { margin: 2px 0 4px; }
       .sum-row { display: flex; align-items: baseline; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--line); }
@@ -1367,6 +1403,58 @@
             <div id="suppliersList"></div>
           </div>
         </div>
+
+        <div class="card credit-card">
+          <div class="list-head"><h2>Mercancía recibida a crédito</h2><span class="count" id="creditDebtCount"></span></div>
+          <p class="sub">Cuando el proveedor te deja mercancía fiada: regístrala aquí y las unidades entran al inventario, la deuda queda a su nombre (total recibido, abonos y saldo) y vas abonando hasta saldarla.</p>
+          <div class="form-err" id="creditErr"></div>
+          <button type="button" class="btn btn-primary" id="creditReceiveOpen">Recibir mercancía</button>
+          <form id="creditForm" novalidate hidden>
+            <input type="hidden" id="creditId" />
+            <h3 id="creditFormTitle">Recibir mercancía</h3>
+            <div class="row2">
+              <div class="field">
+                <label class="flabel" for="creditSupplierSel">Proveedor *</label>
+                <select id="creditSupplierSel"></select>
+              </div>
+              <div class="field">
+                <label class="flabel" for="creditDate">Fecha de recepción</label>
+                <input type="date" id="creditDate" />
+              </div>
+            </div>
+            <div id="creditItems"></div>
+            <button type="button" class="btn btn-ghost btn-small" id="creditAddItem">+ Agregar otro producto</button>
+            <div class="credit-total"><span>Total de la deuda de esta recepción:</span><strong class="num" id="creditTotal">$0.00</strong><span id="creditTotalBs"></span></div>
+            <button type="submit" class="btn btn-primary" id="creditSubmit">Guardar recepción</button>
+            <button type="button" class="btn btn-ghost" id="creditCancel">Cancelar</button>
+          </form>
+          <form id="creditAbonoForm" novalidate hidden>
+            <h3>Abonar a un proveedor</h3>
+            <div class="row2">
+              <div class="field">
+                <label class="flabel" for="abonoSupplierSel">Proveedor *</label>
+                <select id="abonoSupplierSel"></select>
+              </div>
+              <div class="field">
+                <label class="flabel" for="abonoDate">Fecha del abono</label>
+                <input type="date" id="abonoDate" />
+              </div>
+            </div>
+            <div class="hint" id="abonoSaldoHint" hidden></div>
+            <div class="row2">
+              <div class="field">
+                <label class="flabel" for="abonoAmount">Monto del abono ($) *</label>
+                <input type="number" id="abonoAmount" min="0" step="0.01" inputmode="decimal" placeholder="0.00" />
+              </div>
+              <div class="field">
+                <label class="flabel" for="abonoNote">Nota (opcional)</label>
+                <input type="text" id="abonoNote" placeholder="Ej.: Pago móvil, primera parte" autocomplete="off" />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Guardar abono</button>
+            <button type="button" class="btn btn-ghost" id="abonoCancel">Cancelar</button>
+          </form>
+        </div>
       </section>
 
       <!-- ============ INVENTARIO ============ -->
@@ -1541,7 +1629,7 @@
       "use strict";
       /* ================= State ================= */
       var KEY = "tablero-pedidos-v1";
-      var state = { products: [], sales: [], orders: [], expenses: [], suppliers: [] };
+      var state = { products: [], sales: [], orders: [], expenses: [], suppliers: [], credits: [] };
       try {
         var raw = localStorage.getItem(KEY);
         if (raw) {
@@ -1551,6 +1639,7 @@
       } catch (e) { /* start empty */ }
       if (!Array.isArray(state.expenses)) state.expenses = [];
       if (!Array.isArray(state.suppliers)) state.suppliers = [];
+      if (!Array.isArray(state.credits)) state.credits = [];
       function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} if (typeof scheduleCloudPush === "function") scheduleCloudPush(); }
       function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
       function $(id) { return document.getElementById(id); }
@@ -3601,10 +3690,14 @@
         badge.textContent = all.length;
         var withWa = all.filter(function (s) { return !!waPhone(s.telefono); }).length;
         var linked = state.products.filter(function (p) { return !!supplierName(p); }).length;
+        var totalDebt = all.reduce(function (a, s) { return a + supplierCreditTotals(s.id).saldo; }, 0);
         $("suppliersStrip").innerHTML =
           "<span><strong class=\"num\">" + all.length + "</strong> " + (all.length === 1 ? "proveedor" : "proveedores") + "</span>" +
           "<span>" + withWa + " con WhatsApp</span>" +
-          "<span>" + linked + (linked === 1 ? " producto" : " productos") + " con proveedor asignado</span>";
+          "<span>" + linked + (linked === 1 ? " producto" : " productos") + " con proveedor asignado</span>" +
+          (totalDebt > 0 ? "<span>Deuda pendiente a proveedores: <strong class=\"num\">" + money(totalDebt) + bsParen(totalDebt) + "</strong></span>" : "");
+        var debtCount = $("creditDebtCount");
+        if (debtCount) debtCount.textContent = totalDebt > 0 ? "Debes " + money(totalDebt) + " en total" : "";
         var box = $("suppliersList");
         var q = searchState.suppliers.trim();
         var shown = q ? all.filter(function (s) { return matchesQuery([s.nombre, s.contacto || "", s.vende || "", s.telefono || "", s.nota || ""], q); }) : all;
@@ -3623,6 +3716,8 @@
           var actions = "";
           if (wa) actions += '<a class="btn btn-wa btn-small" href="' + esc(wa) + '" target="_blank" rel="noopener">' + WA_ICON + "WhatsApp</a>";
           if (count) actions += '<button type="button" class="btn btn-ghost btn-small" data-supplier-products="' + esc(s.id) + '">Ver sus productos</button>';
+          actions += '<button type="button" class="btn btn-ghost btn-small" data-credit-receive="' + esc(s.id) + '">Recibir mercancía</button>';
+          actions += '<button type="button" class="btn btn-ghost btn-small" data-credit-abono="' + esc(s.id) + '">Abonar</button>';
           actions += '<button type="button" class="btn btn-ghost btn-small" data-edit-supplier="' + esc(s.id) + '">Editar</button>';
           actions += '<button type="button" class="btn btn-ghost btn-small" data-del-supplier="' + esc(s.id) + '">Borrar</button>';
           return '<li class="item">' +
@@ -3633,7 +3728,8 @@
             (s.contacto ? "<span>Contacto: " + esc(s.contacto) + "</span>" : "") +
             (s.telefono ? "<span>" + esc(s.telefono) + "</span>" : '<span class="chip chip-otro">Sin teléfono</span>') + "</div>" +
             (s.nota ? '<div class="note">' + esc(s.nota) + "</div>" : "") +
-            '<div class="actions">' + actions + "</div></li>";
+            '<div class="actions">' + actions + "</div>" +
+            creditBoxHtml(s) + "</li>";
         }).join("") + "</ul>";
       }
       function resetSupplierForm() {
@@ -3697,11 +3793,361 @@
         if (del) {
           var id = del.getAttribute("data-del-supplier"), s2 = findSupplier(id); if (!s2) return;
           var nProd = supplierProductCount(id);
-          askConfirm("¿Borrar este proveedor?", "«" + s2.nombre + "» saldrá de la lista" + (nProd ? " y " + nProd + (nProd === 1 ? " producto quedará" : " productos quedarán") + " sin proveedor asignado" : "") + ". Tus productos, ventas y pedidos no se borran.", function () {
+          var ct = supplierCreditTotals(id);
+          var hasCredit = ct.recibido > 0 || ct.abonado > 0;
+          askConfirm("¿Borrar este proveedor?", "«" + s2.nombre + "» saldrá de la lista" + (nProd ? " y " + nProd + (nProd === 1 ? " producto quedará" : " productos quedarán") + " sin proveedor asignado" : "") + (hasCredit ? ". También se borrará su historial a crédito (recibido " + money(ct.recibido) + ", abonado " + money(ct.abonado) + ") y las unidades de sus recepciones saldrán del stock" : "") + ". Tus productos, ventas y pedidos no se borran.", function () {
+            if (hasCredit) {
+              state.credits.filter(function (c) { return c.proveedorId === id && c.tipo === "recepcion"; }).forEach(function (c) { (c.items || []).forEach(removeReceivedStock); });
+              state.credits = state.credits.filter(function (c) { return c.proveedorId !== id; });
+              delete creditOpen[id];
+            }
             state.suppliers = state.suppliers.filter(function (x) { return x.id !== id; });
             state.products.forEach(function (p) { if (p.proveedorId === id) p.proveedorId = null; });
             if ($("supplierId").value === id) resetSupplierForm();
             save(); renderAll(); toast("Proveedor borrado");
+          });
+        }
+      });
+
+      /* ================= Mercancía a crédito de proveedores =================
+         El proveedor deja mercancía fiada: la recepción registra uno o
+         varios productos (guardados, o creados en el momento con nombre y
+         precio), con cantidad, talla si el producto las tiene y costo por
+         unidad; la deuda es el total (cantidad × costo de cada ítem).
+         Al guardar, las unidades ENTRAN al stock (solo la talla elegida) y
+         la deuda queda a nombre del proveedor. Los abonos bajan el saldo
+         general del proveedor (no van atados a una recepción). Todo vive
+         en state.credits, la lista nueva del mismo objeto de la cuenta:
+         registros { tipo: "recepcion", proveedorId, fecha, items, total }
+         y { tipo: "abono", proveedorId, fecha, monto, nota }. Editar o
+         borrar una recepción corrige stock y deuda, y nunca deja el saldo
+         en negativo: si ya se abonó más que el nuevo total, avisa y no
+         guarda. */
+      var creditOpen = {};
+      function creditRecords() { if (!Array.isArray(state.credits)) state.credits = []; return state.credits; }
+      function findCredit(id) { var f = null; creditRecords().forEach(function (c) { if (c.id === id) f = c; }); return f; }
+      function supplierCreditTotals(supplierId) {
+        var recibido = 0, abonado = 0;
+        creditRecords().forEach(function (c) {
+          if (c.proveedorId !== supplierId) return;
+          if (c.tipo === "recepcion") recibido += c.total || 0;
+          else if (c.tipo === "abono") abonado += c.monto || 0;
+        });
+        recibido = Math.round(recibido * 100) / 100;
+        abonado = Math.round(abonado * 100) / 100;
+        return { recibido: recibido, abonado: abonado, saldo: Math.round((recibido - abonado) * 100) / 100 };
+      }
+      function addReceivedStock(item) {
+        var p = item && findProduct(item.productId); if (!p) return;
+        var entry = sizeEntry(p, item.talla);
+        if (entry) { entry.stock = (entry.stock || 0) + item.cantidad; syncProductStock(p); }
+        else p.stock = (p.stock || 0) + item.cantidad;
+        if (p.archivado && p.stock > 0) p.archivado = false;
+      }
+      function removeReceivedStock(item) {
+        var p = item && findProduct(item.productId); if (!p) return;
+        var entry = sizeEntry(p, item.talla);
+        if (entry) { entry.stock = Math.max(0, (entry.stock || 0) - item.cantidad); syncProductStock(p); }
+        else p.stock = Math.max(0, (p.stock || 0) - item.cantidad);
+      }
+      function creditBoxHtml(s) {
+        var t = supplierCreditTotals(s.id);
+        if (t.recibido <= 0 && t.abonado <= 0) return "";
+        var pct = t.recibido > 0 ? Math.min(100, Math.round(t.abonado / t.recibido * 100)) : 100;
+        var open = !!creditOpen[s.id];
+        var html = '<div class="credit-box">' +
+          '<div class="credit-nums">' +
+          '<span>Recibido a crédito: <strong class="num">' + money(t.recibido) + "</strong></span>" +
+          '<span>Abonado: <strong class="num">' + money(t.abonado) + "</strong></span>" +
+          '<span class="credit-saldo' + (t.saldo <= 0 ? " paid" : "") + '">SALDO: <strong class="num">' + money(t.saldo) + "</strong></span>" +
+          "</div>" +
+          '<div class="credit-bar"><span style="width:' + pct + '%"></span></div>' +
+          '<div class="credit-pct">' + pct + "% pagado" + (t.saldo <= 0 ? " · Deuda saldada" : "") + "</div>" +
+          '<div class="actions"><button type="button" class="btn btn-ghost btn-small" data-credit-history="' + esc(s.id) + '">' + (open ? "Ocultar historial" : "Ver historial") + "</button></div>";
+        if (open) html += creditHistoryHtml(s.id);
+        return html + "</div>";
+      }
+      function creditHistoryHtml(supplierId) {
+        var recs = creditRecords().filter(function (c) { return c.proveedorId === supplierId; })
+          .slice().sort(function (a, b) { return (b.fecha + b.id).localeCompare(a.fecha + a.id); });
+        var recepciones = recs.filter(function (c) { return c.tipo === "recepcion"; });
+        var abonos = recs.filter(function (c) { return c.tipo === "abono"; });
+        var html = '<div class="credit-history">';
+        if (recepciones.length) {
+          html += "<h4>Recepciones a crédito</h4>" + recepciones.map(function (c) {
+            var items = (c.items || []).map(function (it) {
+              return "<li>" + it.cantidad + " × " + esc(it.nombre) + (it.talla ? " · Talla " + esc(it.talla) : "") + " · costo " + money(it.costo) + " c/u = <strong class=\"num\">" + money(it.cantidad * it.costo) + "</strong></li>";
+            }).join("");
+            return '<div class="credit-rec"><div class="cr-head"><span>' + fmtDate(c.fecha) + '</span><span class="cr-total num">' + money(c.total) + "</span></div>" +
+              '<ul class="cr-items">' + items + "</ul>" +
+              '<div class="actions"><button type="button" class="btn btn-ghost btn-small" data-credit-edit="' + esc(c.id) + '">Editar</button>' +
+              '<button type="button" class="btn btn-ghost btn-small" data-credit-del="' + esc(c.id) + '">Borrar</button></div></div>';
+          }).join("");
+        }
+        if (abonos.length) {
+          html += "<h4>Abonos</h4>" + abonos.map(function (c) {
+            return '<div class="credit-abono"><span>' + fmtDate(c.fecha) + '</span><span class="ca-amt num">−' + money(c.monto) + "</span>" +
+              '<button type="button" class="btn btn-ghost btn-small" data-abono-del="' + esc(c.id) + '">Borrar</button>' +
+              (c.nota ? '<span class="ca-note">' + esc(c.nota) + "</span>" : "") + "</div>";
+          }).join("");
+        }
+        return html + "</div>";
+      }
+      /* ---------- Formulario «Recibir mercancía» ---------- */
+      function creditSupplierOptions(sel, selectedId) {
+        sel.innerHTML = state.suppliers.slice().sort(function (a, b) { return a.nombre.localeCompare(b.nombre, "es"); }).map(function (s) {
+          return '<option value="' + esc(s.id) + '">' + esc(s.nombre) + "</option>";
+        }).join("");
+        if (selectedId) sel.value = selectedId;
+      }
+      function creditProductOptions(selectedId) {
+        return '<option value="">— Elige un producto guardado —</option>' +
+          state.products.slice().sort(function (a, b) { return a.nombre.localeCompare(b.nombre, "es"); }).map(function (p) {
+            return '<option value="' + esc(p.id) + '"' + (p.id === selectedId ? " selected" : "") + ">" + esc(p.nombre) + " · quedan " + p.stock + "</option>";
+          }).join("") +
+          '<option value="__new__">＋ Crear producto nuevo…</option>';
+      }
+      function updateCreditRowLine(row) {
+        var q = parseStock(row.querySelector(".cr-qty").value);
+        var c = num(row.querySelector(".cr-cost").value, NaN);
+        row.querySelector(".cr-line").textContent = (!isNaN(q) && !isNaN(c) && q > 0) ? "Subtotal: " + money(q * c) + bsParen(q * c) : "";
+      }
+      function updateCreditTotal() {
+        var total = 0;
+        Array.prototype.forEach.call($("creditItems").children, function (row) {
+          var q = parseStock(row.querySelector(".cr-qty").value);
+          var c = num(row.querySelector(".cr-cost").value, NaN);
+          if (!isNaN(q) && !isNaN(c)) total += q * c;
+        });
+        total = Math.round(total * 100) / 100;
+        $("creditTotal").textContent = money(total);
+        $("creditTotalBs").textContent = bsApprox(total);
+      }
+      function refreshCreditRow(row, selectedTalla, prefillCost) {
+        var sel = row.querySelector(".cr-prod");
+        var val = sel.value;
+        row.querySelector(".cr-newfields").hidden = val !== "__new__";
+        var sizeWrap = row.querySelector(".cr-sizewrap");
+        var sizeSel = row.querySelector(".cr-size");
+        var p = val && val !== "__new__" ? findProduct(val) : null;
+        if (p && p.tallas && p.tallas.length) {
+          fillSizeSelect(sizeSel, p, selectedTalla || sizeSel.value);
+          sizeWrap.hidden = false;
+        } else { sizeWrap.hidden = true; sizeSel.innerHTML = ""; }
+        if (p && prefillCost) { var pc = productCost(p); if (pc != null) row.querySelector(".cr-cost").value = pc; }
+        updateCreditRowLine(row);
+        updateCreditTotal();
+      }
+      function addCreditItemRow(item) {
+        var row = document.createElement("div");
+        row.className = "critem";
+        row.innerHTML =
+          '<div class="field"><label class="flabel">Producto</label><select class="cr-prod">' + creditProductOptions(item && item.productId) + "</select></div>" +
+          '<div class="cr-newfields" hidden><div class="row2">' +
+          '<div class="field"><label class="flabel">Nombre del producto nuevo *</label><input type="text" class="cr-newname" placeholder="Ej.: Jean skinny azul" autocomplete="off" /></div>' +
+          '<div class="field"><label class="flabel">Precio de venta ($) *</label><input type="number" class="cr-newprice" min="0" step="0.01" inputmode="decimal" placeholder="0.00" /></div>' +
+          "</div></div>" +
+          '<div class="row2">' +
+          '<div class="field cr-sizewrap" hidden><label class="flabel">Talla</label><select class="cr-size"></select></div>' +
+          '<div class="field"><label class="flabel">Cantidad *</label><input type="number" class="cr-qty" min="1" step="1" inputmode="numeric" placeholder="1" /></div>' +
+          '<div class="field"><label class="flabel">Costo por unidad ($) *</label><input type="number" class="cr-cost" min="0" step="0.01" inputmode="decimal" placeholder="0.00" /></div>' +
+          "</div>" +
+          '<div class="cr-foot"><span class="cr-line num"></span><button type="button" class="btn btn-ghost btn-small cr-del">Quitar producto</button></div>';
+        $("creditItems").appendChild(row);
+        var sel = row.querySelector(".cr-prod");
+        if (item) {
+          if (item.productId && findProduct(item.productId)) sel.value = item.productId;
+          else if (item.nombre) {
+            sel.value = "__new__";
+            row.querySelector(".cr-newname").value = item.nombre;
+            if (item.precio != null) row.querySelector(".cr-newprice").value = item.precio;
+          }
+          if (item.cantidad) row.querySelector(".cr-qty").value = item.cantidad;
+          if (item.costo != null) row.querySelector(".cr-cost").value = item.costo;
+        }
+        refreshCreditRow(row, item && item.talla, false);
+        return row;
+      }
+      function openCreditForm(supplierId, record) {
+        hideErr("creditErr");
+        $("creditAbonoForm").hidden = true;
+        $("creditForm").hidden = false;
+        $("creditReceiveOpen").hidden = true;
+        creditSupplierOptions($("creditSupplierSel"), record ? record.proveedorId : supplierId);
+        $("creditSupplierSel").disabled = !!record;
+        $("creditDate").value = record ? record.fecha : todayStr();
+        $("creditId").value = record ? record.id : "";
+        $("creditFormTitle").textContent = record ? "Editar recepción" : "Recibir mercancía";
+        $("creditSubmit").textContent = record ? "Guardar cambios" : "Guardar recepción";
+        $("creditItems").innerHTML = "";
+        if (record && record.items && record.items.length) record.items.forEach(function (it) { addCreditItemRow(it); });
+        else addCreditItemRow(null);
+        updateCreditTotal();
+        $("creditForm").scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      function closeCreditForm() {
+        $("creditForm").hidden = true;
+        $("creditReceiveOpen").hidden = false;
+        $("creditId").value = "";
+        hideErr("creditErr");
+      }
+      function resolveNewItems(items, supplierId) {
+        items.forEach(function (item) {
+          if (!item.nuevo) return;
+          var p = Object.assign({}, { nombre: item.nuevo.nombre, precio: item.nuevo.precio, costo: item.costo, stock: 0, tallas: [], nota: "", foto: "", archivado: false, proveedorId: supplierId || null }, { id: uid() });
+          state.products.push(p);
+          item.productId = p.id; item.nombre = p.nombre; item.precio = p.precio;
+          delete item.nuevo;
+        });
+      }
+      function cleanCreditItems(items) {
+        return items.map(function (it) { return { productId: it.productId, nombre: it.nombre, precio: it.precio, talla: it.talla || "", cantidad: it.cantidad, costo: it.costo }; });
+      }
+      $("creditReceiveOpen").addEventListener("click", function () {
+        if (!state.suppliers.length) { showErr("creditErr", "Primero agrega un proveedor con el formulario de arriba."); return; }
+        openCreditForm("", null);
+      });
+      $("creditAddItem").addEventListener("click", function () { addCreditItemRow(null); });
+      $("creditCancel").addEventListener("click", closeCreditForm);
+      $("creditItems").addEventListener("change", function (e) {
+        var row = e.target.closest(".critem"); if (!row) return;
+        if (e.target.classList.contains("cr-prod")) refreshCreditRow(row, null, true);
+      });
+      $("creditItems").addEventListener("input", function (e) {
+        var row = e.target.closest(".critem"); if (!row) return;
+        updateCreditRowLine(row); updateCreditTotal();
+      });
+      $("creditItems").addEventListener("click", function (e) {
+        var del = e.target.closest(".cr-del"); if (!del) return;
+        if ($("creditItems").children.length <= 1) { showErr("creditErr", "La recepción debe tener al menos un producto."); return; }
+        del.closest(".critem").remove();
+        updateCreditTotal();
+      });
+      $("creditForm").addEventListener("submit", function (e) {
+        e.preventDefault(); hideErr("creditErr");
+        var supplierId = $("creditSupplierSel").value;
+        if (!findSupplier(supplierId)) { showErr("creditErr", "Elige el proveedor que dejó la mercancía."); return; }
+        var items = [], total = 0, err = "";
+        Array.prototype.forEach.call($("creditItems").children, function (row, idx) {
+          if (err) return;
+          var sel = row.querySelector(".cr-prod");
+          var qty = parseStock(row.querySelector(".cr-qty").value);
+          var cost = num(row.querySelector(".cr-cost").value, NaN);
+          if (!sel.value) { err = "Elige el producto de la fila " + (idx + 1) + " (o crea uno nuevo)."; return; }
+          if (isNaN(qty) || qty < 1) { err = "Escribe la cantidad recibida en la fila " + (idx + 1) + "."; return; }
+          if (isNaN(cost) || cost < 0) { err = "Escribe el costo por unidad en la fila " + (idx + 1) + "."; return; }
+          cost = Math.round(cost * 100) / 100;
+          var item = { productId: null, nombre: "", precio: null, talla: "", cantidad: qty, costo: cost };
+          if (sel.value === "__new__") {
+            var nn = row.querySelector(".cr-newname").value.trim();
+            var np = num(row.querySelector(".cr-newprice").value, NaN);
+            if (!nn) { err = "Escribe el nombre del producto nuevo en la fila " + (idx + 1) + "."; return; }
+            if (isNaN(np) || np < 0) { err = "Escribe el precio de venta del producto nuevo en la fila " + (idx + 1) + "."; return; }
+            item.nombre = nn; item.precio = Math.round(np * 100) / 100;
+            item.nuevo = { nombre: nn, precio: item.precio };
+          } else {
+            var p = findProduct(sel.value);
+            if (!p) { err = "Un producto elegido ya no existe; elige otro."; return; }
+            item.productId = p.id; item.nombre = p.nombre; item.precio = p.precio;
+            if (p.tallas && p.tallas.length) item.talla = row.querySelector(".cr-size").value || p.tallas[0].talla;
+          }
+          total += qty * cost;
+          items.push(item);
+        });
+        if (err) { showErr("creditErr", err); return; }
+        if (!items.length) { showErr("creditErr", "Agrega al menos un producto."); return; }
+        total = Math.round(total * 100) / 100;
+        var fecha = $("creditDate").value || todayStr();
+        var editId = $("creditId").value;
+        if (editId) {
+          var old = findCredit(editId);
+          if (!old) { showErr("creditErr", "Esa recepción ya no existe."); closeCreditForm(); return; }
+          var t = supplierCreditTotals(old.proveedorId);
+          var newRecibido = Math.round((t.recibido - (old.total || 0) + total) * 100) / 100;
+          if (newRecibido < t.abonado) {
+            showErr("creditErr", "No se puede guardar: ya abonaste " + money(t.abonado) + " a este proveedor y con este cambio lo recibido bajaría a " + money(newRecibido) + ", dejando el saldo en negativo. Ajusta las cantidades o borra primero un abono.");
+            return;
+          }
+          resolveNewItems(items, old.proveedorId);
+          (old.items || []).forEach(removeReceivedStock);
+          items.forEach(addReceivedStock);
+          old.fecha = fecha; old.items = cleanCreditItems(items); old.total = total;
+          save(); closeCreditForm(); renderAll();
+          toast("Recepción actualizada: stock y deuda corregidos");
+        } else {
+          resolveNewItems(items, supplierId);
+          items.forEach(addReceivedStock);
+          creditRecords().push({ id: uid(), tipo: "recepcion", proveedorId: supplierId, fecha: fecha, items: cleanCreditItems(items), total: total });
+          creditOpen[supplierId] = true;
+          save(); closeCreditForm(); renderAll();
+          toast("Mercancía recibida: entró al stock y la deuda quedó registrada");
+        }
+      });
+      /* ---------- Formulario «Abonar» ---------- */
+      function updateAbonoSaldoHint() {
+        var id = $("abonoSupplierSel").value;
+        var hint = $("abonoSaldoHint");
+        var s = findSupplier(id);
+        if (!s) { hint.hidden = true; return; }
+        var t = supplierCreditTotals(id);
+        hint.textContent = "Saldo pendiente de " + s.nombre + ": " + money(t.saldo) + bsParen(t.saldo) + " (recibido " + money(t.recibido) + " · abonado " + money(t.abonado) + ")";
+        hint.hidden = false;
+      }
+      function openAbonoForm(supplierId) {
+        hideErr("creditErr");
+        closeCreditForm();
+        $("creditAbonoForm").hidden = false;
+        creditSupplierOptions($("abonoSupplierSel"), supplierId);
+        $("abonoDate").value = todayStr();
+        $("abonoAmount").value = "";
+        $("abonoNote").value = "";
+        updateAbonoSaldoHint();
+        $("creditAbonoForm").scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      $("abonoSupplierSel").addEventListener("change", updateAbonoSaldoHint);
+      $("abonoCancel").addEventListener("click", function () { $("creditAbonoForm").hidden = true; hideErr("creditErr"); });
+      $("creditAbonoForm").addEventListener("submit", function (e) {
+        e.preventDefault(); hideErr("creditErr");
+        var id = $("abonoSupplierSel").value;
+        var s = findSupplier(id);
+        if (!s) { showErr("creditErr", "Elige el proveedor al que vas a abonar."); return; }
+        var monto = num($("abonoAmount").value, NaN);
+        if (isNaN(monto) || monto <= 0) { showErr("creditErr", "Escribe el monto del abono."); return; }
+        monto = Math.round(monto * 100) / 100;
+        var t = supplierCreditTotals(id);
+        if (monto > t.saldo) { showErr("creditErr", "El abono (" + money(monto) + ") supera el saldo pendiente de " + s.nombre + " (" + money(t.saldo) + ")."); return; }
+        creditRecords().push({ id: uid(), tipo: "abono", proveedorId: id, fecha: $("abonoDate").value || todayStr(), monto: monto, nota: $("abonoNote").value.trim() });
+        creditOpen[id] = true;
+        save(); $("creditAbonoForm").hidden = true; renderAll();
+        toast("Abono registrado: el saldo de " + s.nombre + " bajó a " + money(Math.round((t.saldo - monto) * 100) / 100));
+      });
+      /* ---------- Botones de crédito en las tarjetas de proveedor ---------- */
+      $("suppliersList").addEventListener("click", function (e) {
+        var rc = e.target.closest("[data-credit-receive]"), ab = e.target.closest("[data-credit-abono]"),
+          hi = e.target.closest("[data-credit-history]"), ce = e.target.closest("[data-credit-edit]"),
+          cd = e.target.closest("[data-credit-del]"), ad = e.target.closest("[data-abono-del]");
+        if (rc) openCreditForm(rc.getAttribute("data-credit-receive"), null);
+        if (ab) openAbonoForm(ab.getAttribute("data-credit-abono"));
+        if (hi) { var hid = hi.getAttribute("data-credit-history"); creditOpen[hid] = !creditOpen[hid]; renderSuppliers(); }
+        if (ce) { var rec = findCredit(ce.getAttribute("data-credit-edit")); if (rec) openCreditForm(rec.proveedorId, rec); }
+        if (cd) {
+          var rec2 = findCredit(cd.getAttribute("data-credit-del")); if (!rec2) return;
+          var t2 = supplierCreditTotals(rec2.proveedorId);
+          if (Math.round((t2.recibido - (rec2.total || 0)) * 100) / 100 < t2.abonado) {
+            askConfirm("No se puede borrar esta recepción", "Ya abonaste " + money(t2.abonado) + " a este proveedor y sin esta recepción (" + money(rec2.total) + ") lo recibido bajaría a " + money(Math.round((t2.recibido - (rec2.total || 0)) * 100) / 100) + ", dejando el saldo en negativo. Borra primero un abono o edita la recepción.", function () {}, "Entendido");
+            return;
+          }
+          askConfirm("¿Borrar esta recepción?", "Las unidades recibidas el " + fmtDate(rec2.fecha) + " saldrán del stock y la deuda bajará " + money(rec2.total) + ". Los abonos no se tocan.", function () {
+            (rec2.items || []).forEach(removeReceivedStock);
+            state.credits = creditRecords().filter(function (c) { return c.id !== rec2.id; });
+            save(); renderAll(); toast("Recepción borrada: stock y deuda corregidos");
+          });
+        }
+        if (ad) {
+          var abo = findCredit(ad.getAttribute("data-abono-del")); if (!abo) return;
+          askConfirm("¿Borrar este abono?", "El abono de " + money(abo.monto) + " del " + fmtDate(abo.fecha) + " saldrá del historial y el saldo del proveedor volverá a subir.", function () {
+            state.credits = creditRecords().filter(function (c) { return c.id !== abo.id; });
+            save(); renderAll(); toast("Abono borrado");
           });
         }
       });
@@ -4195,7 +4641,7 @@
       /* ================= Cuenta en la nube (Firebase) =================
          Cuenta real: la tienda entra con su correo electrónico (su Gmail)
          y una contraseña desde cualquier teléfono, y sus datos (productos,
-         ventas, pedidos, gastos, proveedores y el nombre, teléfono y logo
+         ventas, pedidos, gastos, proveedores, créditos de proveedores y el nombre, teléfono y logo
          de la tienda) se guardan en la nube, en su propio nodo users/<uid>
          del proyecto mi-inventario, cuyas reglas solo dejan a cada usuario
          ver y escribir su propio nodo. El acceso es el de Correo
@@ -4255,17 +4701,17 @@
         var t = (data && data.tablero) || {};
         var s = (data && data.tienda) || {};
         return {
-          tablero: { products: asArray(t.products), sales: asArray(t.sales), orders: asArray(t.orders), expenses: asArray(t.expenses), suppliers: asArray(t.suppliers) },
+          tablero: { products: asArray(t.products), sales: asArray(t.sales), orders: asArray(t.orders), expenses: asArray(t.expenses), suppliers: asArray(t.suppliers), credits: asArray(t.credits) },
           tienda: { nombre: s.nombre || "", telefono: s.telefono || "", logo: s.logo || "" }
         };
       }
       function cloudHasData(data) {
         if (!data) return false;
         var p = normalizePayload(data);
-        return p.tablero.products.length > 0 || p.tablero.sales.length > 0 || p.tablero.orders.length > 0 || p.tablero.expenses.length > 0 || p.tablero.suppliers.length > 0 || !!p.tienda.nombre;
+        return p.tablero.products.length > 0 || p.tablero.sales.length > 0 || p.tablero.orders.length > 0 || p.tablero.expenses.length > 0 || p.tablero.suppliers.length > 0 || p.tablero.credits.length > 0 || !!p.tienda.nombre;
       }
       function localHasData() {
-        return state.products.length > 0 || state.sales.length > 0 || state.orders.length > 0 || state.expenses.length > 0 || state.suppliers.length > 0 || !!getStoreName();
+        return state.products.length > 0 || state.sales.length > 0 || state.orders.length > 0 || state.expenses.length > 0 || state.suppliers.length > 0 || state.credits.length > 0 || !!getStoreName();
       }
       function setSyncStatus(msg) { var el = $("syncStatus"); if (el) el.textContent = msg; }
       function paintAccount() {
@@ -4502,7 +4948,7 @@
         $("migrateGate").hidden = true;
         document.body.classList.remove("gate-open");
         cloud.applying = true;
-        state = { products: [], sales: [], orders: [], expenses: [], suppliers: [] };
+        state = { products: [], sales: [], orders: [], expenses: [], suppliers: [], credits: [] };
         setStoreName(""); setStorePhone(""); setStoreLogo("");
         try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
         cloud.applying = false;
