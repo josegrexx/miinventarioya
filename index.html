@@ -489,6 +489,41 @@
       .credit-total strong { font-size: 1.2rem; }
       .credit-total .bs-equiv { font-size: .9rem; }
 
+      /* ---------- Productos de este proveedor ----------
+         Dentro de la tarjeta del proveedor: la lista de productos que
+         tienen ese proveedor asignado en «Agregar producto». Cada fila
+         lleva foto en miniatura (o las iniciales), nombre, existencias
+         (con las tallas resumidas en chips si el modelo las tiene) y
+         precio; tocar una fila salta a la tarjeta del producto en
+         Productos, que se resalta un momento. */
+      .sup-prods { margin-top: 11px; border-top: 1px dashed var(--line); padding-top: 10px; }
+      .sup-prods h4 { margin: 0 0 8px; font-size: .92rem; display: flex; align-items: baseline; gap: 8px; }
+      .sup-prods h4 .sp-count { margin-left: auto; font-size: .8rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
+      .sup-prods .sp-empty { font-size: .88rem; color: var(--muted); margin: 0; }
+      .sup-prod-list { display: grid; gap: 7px; }
+      .sup-prod {
+        display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+        font: inherit; color: inherit; cursor: pointer;
+        background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px 7px 7px;
+      }
+      .sup-prod:hover { border-color: var(--denim); }
+      .sup-prod:focus-visible { outline: 2px solid var(--stitch); outline-offset: 1px; }
+      .sup-prod img.sp-thumb { width: 42px; height: 50px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); flex: none; background: var(--surface); }
+      .sup-prod .sp-initials {
+        width: 42px; height: 50px; flex: none; border-radius: 6px; border: 1px solid var(--line);
+        background: var(--denim-soft); color: var(--denim-deep);
+        display: inline-flex; align-items: center; justify-content: center;
+        font-weight: 800; font-size: .95rem; letter-spacing: .02em;
+      }
+      @media (prefers-color-scheme: dark) { .sup-prod .sp-initials { color: var(--ink); } }
+      .sup-prod .sp-main { flex: 1; min-width: 0; }
+      .sup-prod .sp-name { font-weight: 700; font-size: .95rem; overflow-wrap: anywhere; }
+      .sup-prod .sp-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 3px; font-size: .84rem; color: var(--muted); }
+      .sup-prod .sp-price { margin-left: auto; flex: none; text-align: right; }
+      .sup-prod .sp-price .num { font-weight: 700; font-size: .98rem; }
+      .sup-prod .sp-price .bs-equiv { margin-top: 0; }
+      li.prod-card.prod-flash { outline: 3px solid var(--stitch); outline-offset: 2px; }
+
       /* ---------- Resumen del mes para compartir ---------- */
       .sum-rows { margin: 2px 0 4px; }
       .sum-row { display: flex; align-items: baseline; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--line); }
@@ -3258,7 +3293,7 @@
             '<div class="prod-actions"><button type="button" class="btn btn-ghost btn-small" data-restock-product="' + esc(p.id) + '">Editar ficha</button>' +
             '<button type="button" class="btn btn-ghost btn-small" data-unarchive-product="' + esc(p.id) + '">Desarchivar</button>' +
             '<button type="button" class="btn btn-ghost btn-small btn-del-prod" data-del-product="' + esc(p.id) + '">Borrar</button></div>';
-          return '<li class="item prod-card is-archived' + prodStateClass(p.stock) + '">' + prodMedia(p) + '<div class="item-main prod-body">' + inner + "</div></li>";
+          return '<li class="item prod-card is-archived' + prodStateClass(p.stock) + '" data-prod-card="' + esc(p.id) + '">' + prodMedia(p) + '<div class="item-main prod-body">' + inner + "</div></li>";
         }).join("") + "</ul>";
       }
       function renderProducts() {
@@ -3288,7 +3323,7 @@
             '<div class="prod-actions"><button type="button" class="btn btn-small btn-edit-prod" data-edit-product="' + esc(p.id) + '">Editar</button>' +
             (p.stock <= 0 ? '<button type="button" class="btn btn-archive btn-small" data-archive-product="' + esc(p.id) + '">Archivar</button>' : "") +
             '<button type="button" class="btn btn-ghost btn-small btn-del-prod" data-del-product="' + esc(p.id) + '">Borrar</button></div>';
-          return '<li class="item prod-card' + prodStateClass(p.stock) + '">' + prodMedia(p) + '<div class="item-main prod-body">' + inner + "</div></li>";
+          return '<li class="item prod-card' + prodStateClass(p.stock) + '" data-prod-card="' + esc(p.id) + '">' + prodMedia(p) + '<div class="item-main prod-body">' + inner + "</div></li>";
         }).join("") + "</ul>";
       }
       /* ---------- Tallas en el formulario de producto ---------- */
@@ -3651,8 +3686,10 @@
          (días de entrega, forma de pago…). Cada tarjeta trae su botón de
          WhatsApp con un mensaje listo para consultar precios. Además, cada
          producto puede llevar su proveedor asignado (campo opcional en
-         Productos): la tarjeta del proveedor cuenta cuántos productos tiene
-         y su botón «Ver sus productos» salta a esa lista ya filtrada.
+         Productos): la tarjeta del proveedor cuenta cuántos productos tiene,
+         los LISTA en «Productos de este proveedor» (foto, existencias con
+         tallas y precio; tocar uno salta a su tarjeta en Productos) y su
+         botón «Ver sus productos» salta a esa lista ya filtrada.
          Borrar un proveedor deja sus productos sin proveedor asignado; no
          toca productos, ventas ni pedidos. */
       function findSupplier(id) {
@@ -3675,6 +3712,37 @@
       function refreshSupplierSelect() { supplierOptions($("productSupplierSel")); }
       function supplierProductCount(id) {
         return state.products.filter(function (p) { return p.proveedorId === id; }).length;
+      }
+      /* Lista «Productos de este proveedor» dentro de la tarjeta: los
+         productos guardados con este proveedor asignado (los mismos que
+         cuenta supplierProductCount), ordenados por nombre, con foto en
+         miniatura o iniciales, existencias —con las tallas resumidas en
+         chips si el modelo las tiene— y precio. Como se arma en cada
+         renderSuppliers (que corre en cada renderAll), agregar, editar
+         —incluido cambiar el proveedor— o borrar un producto se refleja
+         aquí sin pasos extra. Tocar una fila salta a su tarjeta en
+         Productos (manejador data-goto-product). */
+      function supplierProductsHtml(s) {
+        var prods = state.products.filter(function (p) { return p.proveedorId === s.id; })
+          .slice().sort(function (a, b) { return a.nombre.localeCompare(b.nombre, "es"); });
+        var head = '<div class="sup-prods"><h4>Productos de este proveedor' +
+          (prods.length ? '<span class="sp-count">' + prods.length + (prods.length === 1 ? " producto" : " productos") + "</span>" : "") + "</h4>";
+        if (!prods.length) {
+          return head + '<p class="sp-empty">Este proveedor aún no tiene productos asignados. Cuando agregues un producto y elijas este proveedor en «Proveedor», aparecerá aquí.</p></div>';
+        }
+        return head + '<div class="sup-prod-list">' + prods.map(function (p) {
+          var arch = isArchived(p);
+          var thumb = p.foto
+            ? '<img class="sp-thumb" src="' + esc(p.foto) + '" alt="" />'
+            : '<span class="sp-initials" aria-hidden="true">' + esc(prodInitials(p.nombre)) + "</span>";
+          var meta = (arch ? '<span class="chip chip-archivado">Archivado</span>' : stockChip(p.stock || 0)) +
+            (p.tallas && p.tallas.length ? p.tallas.map(function (t) { return sizeChip(t); }).join("") : "");
+          return '<button type="button" class="sup-prod" data-goto-product="' + esc(p.id) + '" aria-label="Ver «' + esc(p.nombre) + '» en Productos">' +
+            thumb +
+            '<span class="sp-main"><span class="sp-name">' + esc(p.nombre) + '</span><span class="sp-meta">' + meta + "</span></span>" +
+            '<span class="sp-price"><span class="num">' + money(p.precio) + "</span>" + (bsApprox(p.precio) ? '<span class="bs-equiv num">' + esc(bsApprox(p.precio)) + "</span>" : "") + "</span>" +
+            "</button>";
+        }).join("") + "</div></div>";
       }
       function waSupplierLink(s) {
         var num2 = waPhone(s.telefono);
@@ -3729,6 +3797,7 @@
             (s.telefono ? "<span>" + esc(s.telefono) + "</span>" : '<span class="chip chip-otro">Sin teléfono</span>') + "</div>" +
             (s.nota ? '<div class="note">' + esc(s.nota) + "</div>" : "") +
             '<div class="actions">' + actions + "</div>" +
+            supplierProductsHtml(s) +
             creditBoxHtml(s) + "</li>";
         }).join("") + "</ul>";
       }
@@ -3765,6 +3834,27 @@
         save(); resetSupplierForm(); renderAll();
       });
       $("suppliersList").addEventListener("click", function (e) {
+        var gp = e.target.closest("[data-goto-product]");
+        if (gp) {
+          var prod = findProduct(gp.getAttribute("data-goto-product")); if (!prod) return;
+          searchState.products = "";
+          var pInput = $("productSearch");
+          if (pInput) pInput.value = "";
+          var pClear = $("productSearchClear");
+          if (pClear) pClear.hidden = true;
+          switchTab("productos");
+          renderProducts();
+          var card = document.querySelector('[data-prod-card="' + prod.id + '"]');
+          if (card) {
+            var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            card.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+            card.classList.add("prod-flash");
+            setTimeout(function () { card.classList.remove("prod-flash"); }, 2000);
+          } else {
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }
+          return;
+        }
         var vp = e.target.closest("[data-supplier-products]"), ed = e.target.closest("[data-edit-supplier]"), del = e.target.closest("[data-del-supplier]");
         if (vp) {
           var s0 = findSupplier(vp.getAttribute("data-supplier-products")); if (!s0) return;
