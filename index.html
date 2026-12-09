@@ -2036,9 +2036,19 @@
       function syncProductStock(p) {
         if (p.tallas && p.tallas.length) p.stock = p.tallas.reduce(function (a, t) { return a + (t.stock || 0); }, 0);
       }
-      function fillSizeSelect(sel, p, selected) {
+      /* Arma las opciones de talla con su stock («quedan N»). Con
+         disableSoldOut (formulario de venta), las tallas en 0 se marcan
+         «Agotada» y quedan deshabilitadas: no se pueden elegir. La única
+         excepción es keepTalla —la talla de la venta que se está editando—,
+         que se mantiene elegible porque sus unidades vuelven al guardar. */
+      function fillSizeSelect(sel, p, selected, disableSoldOut, keepTalla) {
         sel.innerHTML = (p.tallas || []).map(function (t) {
-          return '<option value="' + esc(t.talla) + '">Talla ' + esc(t.talla) + " · quedan " + t.stock + (t.stock <= 0 ? " · ¡agotada!" : (t.stock <= LOW_STOCK ? " · ¡poco stock!" : "")) + "</option>";
+          var out = (t.stock || 0) <= 0;
+          var keep = !!keepTalla && norm(t.talla) === norm(keepTalla);
+          var label;
+          if (out && disableSoldOut && !keep) label = "Talla " + esc(t.talla) + " · Agotada";
+          else label = "Talla " + esc(t.talla) + " · quedan " + t.stock + (out ? (disableSoldOut ? "" : " · ¡agotada!") : (t.stock <= LOW_STOCK ? " · ¡poco stock!" : ""));
+          return '<option value="' + esc(t.talla) + '"' + (out && disableSoldOut && !keep ? " disabled" : "") + ">" + label + "</option>";
         }).join("");
         if (selected) sel.value = selected;
       }
@@ -2788,13 +2798,51 @@
         }
         updateSaleBreakdown();
       }
+      /* Stock disponible para la venta en curso: el de la talla elegida (o el
+         general si el producto no tiene tallas). Al editar una venta, lo que
+         esa misma venta ya había descontado de esa misma talla cuenta como
+         disponible, porque al guardar se devuelve y se vuelve a descontar. */
+      function saleAvailable() {
+        var p = findProduct($("saleProductSel").value);
+        if (!p) return null;
+        var talla = $("saleSizeField").hidden ? "" : $("saleSize").value;
+        var entry = sizeEntry(p, talla);
+        var quedan = entry ? (entry.stock || 0) : (p.stock || 0);
+        var editId = $("saleId").value;
+        if (editId) {
+          var old = null;
+          state.sales.forEach(function (x) { if (x.id === editId) old = x; });
+          if (old && saleDeducted(old) && old.productId === p.id && norm(old.talla || "") === norm(talla || "")) quedan += old.cantidad || 0;
+        }
+        return { p: p, talla: talla, entry: entry, quedan: quedan };
+      }
+      /* La cantidad no puede pasar del stock de la talla elegida: si la
+         cantidad escrita supera lo que queda de esa talla, se baja a lo que
+         queda (el total se recalcula después con ese nuevo número). */
+      function clampSaleQtyToSize() {
+        var ctx = saleAvailable();
+        if (!ctx || !ctx.entry) return;
+        var qty = int($("saleQty").value, 0);
+        if (ctx.quedan > 0 && qty > ctx.quedan) $("saleQty").value = ctx.quedan;
+      }
       function updateSaleSizeField(selectedTalla) {
         var p = findProduct($("saleProductSel").value);
         updateLinkedPhoto("saleLinkedPhoto", "saleLinkedImg", p);
         var field = $("saleSizeField"), sel = $("saleSize");
         if (p && p.tallas && p.tallas.length) {
-          fillSizeSelect(sel, p, selectedTalla || sel.value);
+          fillSizeSelect(sel, p, selectedTalla || sel.value, true, selectedTalla || "");
           field.hidden = false;
+          if (!selectedTalla) {
+            /* Sin talla indicada (venta nueva): si la que quedó marcada está
+               agotada, se pasa a la primera talla con existencias. */
+            var cur = sizeEntry(p, sel.value);
+            if (!cur || (cur.stock || 0) <= 0) {
+              for (var i = 0; i < p.tallas.length; i++) {
+                if ((p.tallas[i].stock || 0) > 0) { sel.value = p.tallas[i].talla; break; }
+              }
+            }
+          }
+          clampSaleQtyToSize();
         } else {
           field.hidden = true; sel.innerHTML = "";
         }
@@ -2839,7 +2887,7 @@
         updateSaleSizeField();
         updateSaleTotal();
       });
-      $("saleSize").addEventListener("change", updateStockHint);
+      $("saleSize").addEventListener("change", function () { clampSaleQtyToSize(); updateSaleTotal(); });
       $("saleName").addEventListener("input", function () {
         var selP = findProduct($("saleProductSel").value);
         if (selP && norm(selP.nombre) !== norm(this.value.trim())) { productOptions($("saleProductSel"), ""); updateSaleSizeField(); }
@@ -2853,6 +2901,7 @@
       $("saleName").addEventListener("focus", function () { if (this.value.trim()) showSuggest("saleSuggest", this, function (p) { productOptions($("saleProductSel"), p.id); $("saleName").value = p.nombre; fillSalePriceFromProduct(p); updateSaleSizeField(); updateSaleTotal(); }); });
       $("saleName").addEventListener("blur", function () { setTimeout(function () { hideSuggest("saleSuggest"); }, 150); });
       $("saleQty").addEventListener("input", updateSaleTotal);
+      $("saleQty").addEventListener("change", function () { clampSaleQtyToSize(); updateSaleTotal(); });
       $("salePrice").addEventListener("input", updateSaleTotal);
       $("saleTotal").addEventListener("input", function () { updateSaleBsHint(); updateSaleProfit(); });
       $("saleCancelEdit").addEventListener("click", resetSaleForm);
@@ -2904,6 +2953,7 @@
           var availStock = linkEntry ? (linkEntry.stock || 0) : (linkedP.stock || 0);
           if (oldSale && saleDeducted(oldSale) && oldSale.productId === data.productId && norm(oldSale.talla || "") === norm(data.talla || "")) availStock += oldSale.cantidad || 0;
           if (availStock <= 0) { showErr("saleErr", "«" + linkedP.nombre + "»" + (data.talla ? " talla " + data.talla : "") + " no tiene existencias: no se puede registrar la venta sin stock."); return; }
+          if (linkEntry && qty > availStock) { showErr("saleErr", "Solo quedan " + availStock + " de «" + linkedP.nombre + "» talla " + data.talla + ": baja la cantidad para registrar la venta."); return; }
         }
         if (editId) {
           for (var i = 0; i < state.sales.length; i++) {
