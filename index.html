@@ -636,6 +636,10 @@
       .size-add { display: flex; gap: 8px; }
       .size-add input[type="text"] { flex: 1; min-width: 0; width: auto; }
       .size-add .btn { flex: none; }
+      /* Selector de proveedor con su botón «+ Agregar proveedor» al lado */
+      .sel-add { display: flex; gap: 8px; }
+      .sel-add select { flex: 1; min-width: 0; width: auto; }
+      .sel-add .btn { flex: none; white-space: nowrap; }
       .chip-size { background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); font-family: "IBM Plex Mono", monospace; font-weight: 600; }
 
       /* ---------- Foto de producto ---------- */
@@ -1299,8 +1303,11 @@
               </div>
               <div class="field">
                 <label class="flabel" for="productSupplierSel">Proveedor (opcional)</label>
-                <select id="productSupplierSel"><option value="">— Sin proveedor —</option></select>
-                <div class="hint">A quién le compras este modelo. Los proveedores se guardan en la pestaña Proveedores.</div>
+                <div class="sel-add">
+                  <select id="productSupplierSel"><option value="">— Sin proveedor —</option></select>
+                  <button type="button" class="btn btn-ghost" id="quickSupplierBtn">+ Agregar proveedor</button>
+                </div>
+                <div class="hint">A quién le compras este modelo. Si aún no está en la lista, agrégalo aquí mismo con «+ Agregar proveedor», sin salir del formulario.</div>
               </div>
               <button type="submit" class="btn btn-primary" id="productSubmit">Guardar producto</button>
               <button type="button" class="btn btn-ghost cancel-edit" id="productCancelEdit">Cancelar edición</button>
@@ -1542,6 +1549,29 @@
           <button type="button" class="btn btn-ghost" id="modalCancel">Cancelar</button>
           <button type="button" class="btn btn-danger" id="modalOk">Sí, borrar</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Agregar proveedor sin salir del formulario de producto -->
+    <div class="modal-back" id="quickSupplierBack" role="dialog" aria-modal="true" aria-labelledby="quickSupplierTitle">
+      <div class="modal">
+        <h3 id="quickSupplierTitle">Agregar proveedor</h3>
+        <p>Se guarda en la pestaña Proveedores y queda elegido en el producto que estás cargando.</p>
+        <div class="form-err" id="quickSupplierErr"></div>
+        <form id="quickSupplierForm" novalidate>
+          <div class="field">
+            <label class="flabel" for="quickSupplierName">Nombre del proveedor *</label>
+            <input type="text" id="quickSupplierName" placeholder="Ej.: Distribuidora El Puente" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label class="flabel" for="quickSupplierPhone">Teléfono / WhatsApp (opcional)</label>
+            <input type="tel" id="quickSupplierPhone" placeholder="04XX XXX XX XX" autocomplete="off" />
+          </div>
+          <div class="mrow">
+            <button type="button" class="btn btn-ghost" id="quickSupplierCancel">Cancelar</button>
+            <button type="submit" class="btn btn-next">Guardar proveedor</button>
+          </div>
+        </form>
       </div>
     </div>
 
@@ -3832,6 +3862,37 @@
           toast("Proveedor guardado");
         }
         save(); resetSupplierForm(); renderAll();
+      });
+      /* ---------- Agregar proveedor sin salir del formulario de producto ----------
+         El botón «+ Agregar proveedor» junto al selector de proveedor del
+         formulario de producto abre una ventanita (nombre y teléfono
+         opcional). Al guardar, el proveedor se crea con la misma forma de
+         datos que usa el formulario de Proveedores —así aparece en esa
+         pestaña con su tarjeta—, se selecciona solo en el selector del
+         producto y se sigue cargando el producto sin perder nada de lo
+         escrito. Al cancelar (o tocar fuera), no se crea nada y el
+         formulario del producto queda tal cual estaba. */
+      function openQuickSupplier() {
+        $("quickSupplierForm").reset();
+        hideErr("quickSupplierErr");
+        $("quickSupplierBack").classList.add("show");
+        $("quickSupplierName").focus();
+      }
+      function closeQuickSupplier() { $("quickSupplierBack").classList.remove("show"); }
+      $("quickSupplierBtn").addEventListener("click", openQuickSupplier);
+      $("quickSupplierCancel").addEventListener("click", closeQuickSupplier);
+      $("quickSupplierBack").addEventListener("click", function (e) { if (e.target === this) closeQuickSupplier(); });
+      $("quickSupplierForm").addEventListener("submit", function (e) {
+        e.preventDefault(); hideErr("quickSupplierErr");
+        var nombre = $("quickSupplierName").value.trim();
+        if (!nombre) { showErr("quickSupplierErr", "Escribe el nombre del proveedor."); return; }
+        var nuevo = { id: uid(), nombre: nombre, telefono: $("quickSupplierPhone").value.trim(), contacto: "", vende: "", nota: "" };
+        state.suppliers.push(nuevo);
+        save();
+        supplierOptions($("productSupplierSel"), nuevo.id);
+        renderSuppliers();
+        closeQuickSupplier();
+        toast("Proveedor guardado y elegido: «" + nombre + "»");
       });
       $("suppliersList").addEventListener("click", function (e) {
         var gp = e.target.closest("[data-goto-product]");
