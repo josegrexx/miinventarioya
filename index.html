@@ -281,11 +281,29 @@
       .card .sub { margin: 0 0 14px; font-size: .88rem; color: var(--muted); }
       /* Zona de agregar producto: destacada para identificarla de un vistazo */
       .card.add-zone { border: 2px solid var(--stitch); box-shadow: 0 2px 4px rgba(18, 40, 63, .08), 0 14px 30px -12px rgba(221, 122, 30, .5); }
-      .add-zone-head { display: flex; align-items: center; gap: 12px; background: var(--denim-deep); color: #eef3f9; margin: -16px -16px 14px; padding: 14px 16px; border-radius: 8px 8px 0 0; border-bottom: 3px dashed var(--stitch); }
-      .add-zone-head h2 { margin: 0; font-size: 1.32rem; font-weight: 800; color: #fff; letter-spacing: .01em; }
-      .add-zone-head .sub { margin: 2px 0 0; color: #b9cbdd; }
+      /* El encabezado de «Agregar producto» es un botón desplegable: el
+         formulario nace contraído y solo se ve esta franja; al tocarla se
+         abre o se cierra el cuerpo con los campos. Contraída, la franja
+         llena toda la tarjeta (sin franja blanca debajo). */
+      .add-zone-head { display: flex; align-items: center; gap: 12px; background: var(--denim-deep); color: #eef3f9; margin: -16px -16px 14px; padding: 14px 16px; border: 0; border-radius: 8px 8px 0 0; border-bottom: 3px dashed var(--stitch); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+      .add-zone-head:focus-visible { outline: 2px solid var(--stitch); outline-offset: -2px; }
+      .card.add-zone:not(.is-open) .add-zone-head { margin-bottom: -16px; border-bottom: 0; border-radius: 8px; }
+      .add-zone-head-text { flex: 1 1 auto; min-width: 0; display: block; }
+      .add-zone-title { display: block; font-size: 1.32rem; font-weight: 800; color: #fff; letter-spacing: .01em; line-height: 1.2; }
+      .add-zone-head .sub { display: block; margin: 2px 0 0; color: #b9cbdd; font-size: .88rem; }
       .add-zone-icon { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 50%; background: var(--stitch); color: #fff; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
       .add-zone-icon svg { width: 27px; height: 27px; }
+      .add-zone-chevron { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 999px; background: rgba(255, 255, 255, .13); color: #fff; display: inline-flex; align-items: center; justify-content: center; }
+      .add-zone-chevron svg { width: 20px; height: 20px; transition: transform .3s ease; }
+      .card.add-zone.is-open .add-zone-chevron svg { transform: rotate(180deg); }
+      /* Apertura/cierre suave del cuerpo del formulario (0fr → 1fr) */
+      .add-zone-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .35s ease; }
+      .card.add-zone.is-open .add-zone-body { grid-template-rows: 1fr; }
+      .add-zone-body-inner { overflow: hidden; min-height: 0; min-width: 0; }
+      @media (prefers-reduced-motion: reduce) {
+        .add-zone-chevron svg { transition: none; }
+        .add-zone-body { transition: none; }
+      }
 
       /* ---------- Forms ---------- */
       form .field { margin-bottom: 12px; }
@@ -1258,14 +1276,17 @@
       <!-- ============ PRODUCTOS ============ -->
       <section class="panel active" id="panel-productos" role="tabpanel" aria-labelledby="tab-productos">
         <div class="grid">
-          <div class="card add-zone">
-            <div class="add-zone-head">
+          <div class="card add-zone" id="productAddCard">
+            <button type="button" class="add-zone-head" id="productFormToggle" aria-expanded="false" aria-controls="productFormBody">
               <span class="add-zone-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></span>
-              <div>
-                <h2 id="productFormTitle">Agregar producto</h2>
-                <p class="sub">Guárdalo una vez y elígelo al vender o anotar un pedido.</p>
-              </div>
-            </div>
+              <span class="add-zone-head-text">
+                <span class="add-zone-title" id="productFormTitle">Agregar producto</span>
+                <span class="sub">Toca para abrir el formulario. Guárdalo una vez y elígelo al vender o anotar un pedido.</span>
+              </span>
+              <span class="add-zone-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></span>
+            </button>
+            <div class="add-zone-body" id="productFormBody" aria-hidden="true" hidden>
+              <div class="add-zone-body-inner">
             <div class="form-err" id="productErr"></div>
             <div class="form-archived-note" id="productArchivedNote" hidden>Este producto está archivado porque se agotó. Agrega existencias y guarda: volverá solo a la lista activa.</div>
             <form id="productForm" novalidate>
@@ -1341,6 +1362,8 @@
               <button type="submit" class="btn btn-primary" id="productSubmit">Guardar producto</button>
               <button type="button" class="btn btn-ghost cancel-edit" id="productCancelEdit">Cancelar edición</button>
             </form>
+              </div>
+            </div>
           </div>
 
           <div class="card">
@@ -3658,6 +3681,41 @@
       $("productPhotoInput").addEventListener("change", function () { processPhotoFile(this.files && this.files[0]); this.value = ""; });
       $("productPhotoRemove").addEventListener("click", function () { setProductPhoto(""); $("productPhotoInput").value = ""; });
       $("productName").addEventListener("input", function () { if (productPhotoData) $("productPhotoImg").setAttribute("data-caption", this.value.trim() || "Foto del pantalón"); });
+      /* Formulario «Agregar producto» contraído por defecto: solo se ve el
+         encabezado-botón; al tocarlo se abre/cierra con una animación suave.
+         Al terminar de cerrarse, el cuerpo queda oculto (hidden) para que
+         sus campos no reciban foco ni ocupen espacio. Editar un producto lo
+         abre solo; guardar o cancelar la edición lo vuelve a contraer. */
+      var productCollapseTimer = null;
+      function setProductFormOpen(open, instant) {
+        var card = $("productAddCard"), body = $("productFormBody"), toggle = $("productFormToggle");
+        if (!card || !body || !toggle) return;
+        var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+        body.setAttribute("aria-hidden", open ? "false" : "true");
+        if (productCollapseTimer) { clearTimeout(productCollapseTimer); productCollapseTimer = null; }
+        if (open) {
+          body.hidden = false;
+          if (instant || reduce) { card.classList.add("is-open"); }
+          else {
+            void body.offsetHeight;
+            requestAnimationFrame(function () { requestAnimationFrame(function () { card.classList.add("is-open"); }); });
+          }
+        } else {
+          card.classList.remove("is-open");
+          if (instant || reduce) { body.hidden = true; }
+          else {
+            productCollapseTimer = setTimeout(function () {
+              if (!card.classList.contains("is-open")) body.hidden = true;
+            }, 380);
+          }
+        }
+      }
+      function isProductFormOpen() {
+        var card = $("productAddCard");
+        return !!(card && card.classList.contains("is-open"));
+      }
+      $("productFormToggle").addEventListener("click", function () { setProductFormOpen(!isProductFormOpen()); });
       function resetProductForm() {
         $("productForm").reset();
         supplierOptions($("productSupplierSel"), "");
@@ -3670,6 +3728,7 @@
         $("productCancelEdit").classList.remove("show");
         hideErr("productErr");
         updateProductBsHint();
+        setProductFormOpen(false);
       }
       $("productCancelEdit").addEventListener("click", resetProductForm);
       $("productForm").addEventListener("submit", function (e) {
@@ -3712,7 +3771,10 @@
         $("productSubmit").textContent = isArchived(p) ? "Guardar y reactivar" : "Guardar cambios";
         $("productCancelEdit").classList.add("show");
         updateProductBsHint();
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        /* Al editar, el formulario se abre solo y la vista baja hasta él. */
+        setProductFormOpen(true);
+        var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        $("productAddCard").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
       }
       function archiveProduct(id) {
         var p = findProduct(id); if (!p) return;
@@ -3797,7 +3859,7 @@
         var add = e.target.closest("[data-restock-add]");
         if (add) { restockArchived(add); return; }
         var rs = e.target.closest("[data-restock-product]"), un = e.target.closest("[data-unarchive-product]"), del = e.target.closest("[data-del-product]");
-        if (rs) { editProduct(rs.getAttribute("data-restock-product")); window.scrollTo({ top: 0, behavior: "smooth" }); }
+        if (rs) { editProduct(rs.getAttribute("data-restock-product")); }
         if (un) { unarchiveProduct(un.getAttribute("data-unarchive-product")); }
         if (del) { deleteProductById(del.getAttribute("data-del-product")); }
       });
