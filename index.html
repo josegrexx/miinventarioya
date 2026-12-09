@@ -722,6 +722,75 @@
       .account-row .btn { flex: none; }
       @media (max-width: 520px) { .account-row { flex-wrap: wrap; } .account-row .btn { width: 100%; } }
 
+      /* ---------- Ajuste de pantalla: ninguna opción se sale ---------- */
+      /* Redes generales: nada empuja el ancho de la página ni queda cortado
+         dentro de las ventanas fijas (acceso, tienda, confirmaciones). */
+      html, body { overflow-x: clip; }
+      img, svg, video { max-width: 100%; }
+      form input, form select, form textarea { max-width: 100%; }
+      .gate, .modal-back, .lightbox { overflow-y: auto; overscroll-behavior: contain; }
+      .gate-card, .modal { margin: auto; }
+      .toast { overflow-wrap: anywhere; }
+      .modal .mrow { flex-wrap: wrap; }
+      .modal .mrow .btn { flex: 1 1 120px; }
+
+      /* Barra inferior en el teléfono: las 7 secciones no caben en una sola
+         fila (Productos, Proveedores e Inventario quedaban cortadas), así que
+         se reparten en dos filas de pestañas anchas, con la etiqueta completa
+         visible y sin recorte ni desplazamiento lateral. */
+      @media (max-width: 819px) {
+        main { padding-bottom: 188px; }
+        .tabs {
+          flex-wrap: wrap; gap: 0;
+          padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 6px));
+        }
+        .tabs button { flex: 1 1 25%; }
+        .tabs .tab-label {
+          white-space: normal; overflow: visible; text-overflow: clip;
+          overflow-wrap: break-word; text-align: center; line-height: 1.08;
+        }
+        .toast { bottom: calc(148px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+      }
+
+      /* Grupos de opciones y montos en pantallas estrechas: cada grupo se
+         reparte el ancho disponible o pasa a la línea siguiente, y los
+         importes largos en bolívares se parten en vez de salirse. */
+      @media (max-width: 640px) {
+        .bs-legend .bs-seg { flex: 1 1 100%; width: 100%; }
+        .bs-legend .bs-seg button { flex: 1 1 0; min-width: 0; white-space: normal; line-height: 1.15; }
+        .seg { flex-wrap: wrap; }
+        .seg button { min-width: 0; white-space: normal; line-height: 1.15; overflow-wrap: break-word; }
+        .auth-switch button { min-width: 0; white-space: normal; line-height: 1.15; }
+        .chart-seg { flex: 1 1 auto; min-width: 0; }
+        .chart-seg button { flex: 1 1 0; min-width: 0; white-space: normal; }
+        .bs-equiv, .bs-equiv-inline { white-space: normal; overflow-wrap: break-word; }
+        .period .num { overflow-wrap: break-word; }
+        .sum-row { flex-wrap: wrap; }
+        .sum-row .sval { white-space: normal; overflow-wrap: break-word; min-width: 0; }
+        .top-list li { flex-wrap: wrap; }
+        .top-list .tmeta { white-space: normal; overflow-wrap: break-word; min-width: 0; }
+        .total-box { flex-wrap: wrap; }
+        .total-box input { flex: 1 1 120px; width: auto; min-width: 0; max-width: 190px; margin-left: auto; }
+        li.item .line1, .group-main .line1, .sale-subitem .line1 { flex-wrap: wrap; }
+        .discount-breakdown .db-row { flex-wrap: wrap; }
+        .discount-breakdown .db-row .db-val { white-space: normal; overflow-wrap: break-word; }
+        .list-head { flex-wrap: wrap; }
+        .suggest-list .smeta { white-space: normal; text-align: right; overflow-wrap: break-word; }
+        .gate { padding: 12px; }
+        .gate-card { padding: 20px 16px 18px; }
+      }
+      @media (max-width: 480px) {
+        .period { padding: 12px 12px 10px; }
+        .period .ptotal { font-size: 1.32rem; }
+        .period .plabel { letter-spacing: .06em; }
+      }
+      @media (max-width: 370px) {
+        .periods { grid-template-columns: minmax(0, 1fr); }
+        .row2 { grid-template-columns: minmax(0, 1fr); }
+        .fx-strip .fx-item .num { font-size: .86rem; }
+        .fx-strip .fx-label { font-size: .58rem; letter-spacing: .03em; }
+      }
+
     </style>
   </head>
   <body class="gate-open">
@@ -785,7 +854,7 @@
         <button type="button" role="tab" id="tab-pedidos" aria-selected="false" data-tab="pedidos"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><path d="M9 12h6"></path><path d="M9 16h6"></path></svg></span><span class="tab-label">Pedidos</span><span class="badge" id="ordersBadge" hidden>0</span></button>
         <button type="button" role="tab" id="tab-clientes" aria-selected="false" data-tab="clientes"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg></span><span class="tab-label">Clientes</span><span class="badge" id="clientsBadge" hidden>0</span></button>
         <button type="button" role="tab" id="tab-gastos" aria-selected="false" data-tab="gastos"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"></path><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"></path><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"></path></svg></span><span class="tab-label">Gastos</span><span class="badge" id="expensesBadge" hidden>0</span></button>
-        <button type="button" role="tab" id="tab-proveedores" aria-selected="false" data-tab="proveedores" aria-label="Proveedores"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"></path><path d="M15 18h-5"></path><path d="M14 8h5.6a1 1 0 0 1 .9.55L22 12v5a1 1 0 0 1-1 1h-2"></path><circle cx="7" cy="18" r="2"></circle><circle cx="17" cy="18" r="2"></circle></svg></span><span class="tab-label">Proveed.</span><span class="badge" id="suppliersBadge" hidden>0</span></button>
+        <button type="button" role="tab" id="tab-proveedores" aria-selected="false" data-tab="proveedores" aria-label="Proveedores"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"></path><path d="M15 18h-5"></path><path d="M14 8h5.6a1 1 0 0 1 .9.55L22 12v5a1 1 0 0 1-1 1h-2"></path><circle cx="7" cy="18" r="2"></circle><circle cx="17" cy="18" r="2"></circle></svg></span><span class="tab-label">Proveedores</span><span class="badge" id="suppliersBadge" hidden>0</span></button>
         <button type="button" role="tab" id="tab-inventario" aria-selected="false" data-tab="inventario"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"></path><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"></path><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"></path></svg></span><span class="tab-label">Inventario</span><span class="badge badge-danger" id="inventoryBadge" hidden>0</span></button>
       </nav>
 
